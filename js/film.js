@@ -1,6 +1,7 @@
 // The film pipeline: contact shade, mist and lantern halos, depth of field, motion blur, bloom, colour grade.
 import * as THREE from 'three';
 import { U, NOISE, LAMPS } from './shared.js';
+import { DENT, dentUniforms } from './materials.js';
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const COMMON = `varying vec2 vUv;uniform sampler2D tDepth;uniform mat4 iVP;uniform vec3 cam;uniform vec2 res,nf;uniform float frame;
 vec3 wp(vec2 uv,float d){vec4 p=iVP*vec4(uv*2.-1.,d*2.-1.,1.);return p.xyz/p.w;} // position relative to the camera
@@ -43,15 +44,16 @@ export class Film {
     // bodies are drawn once more to record how each point moved on screen
     this.velScene = new THREE.Scene(); this.velScene.matrixWorldAutoUpdate = false; this.actors = [];
   }
-  addActor(rig, meshes) {
+  addActor(rig, meshes, dents) {
     const sk = rig.skeleton; sk.computeBoneTexture(); const src = sk.boneTexture.image, prev = new THREE.DataTexture(new Float32Array(src.data.length), src.width, src.height, THREE.RGBAFormat, THREE.FloatType); prev.needsUpdate = true;
-    const m = new THREE.ShaderMaterial({ uniforms: { prevT: u(prev), pVP: M(), tDepth: this.S.tDepth, res: V2(), ...{} }, vertexShader: `#include <common>
+    const m = new THREE.ShaderMaterial({ uniforms: { prevT: u(prev), pVP: M(), tDepth: this.S.tDepth, res: V2(), ...dentUniforms(dents) }, vertexShader: `#include <common>
 #include <skinning_pars_vertex>
+${DENT}
       uniform highp sampler2D prevT;uniform mat4 pVP;varying vec4 a,b;mat4 pb(float i){int s=textureSize(prevT,0).x,j=int(i)*4,x=j%s,y=j/s;return mat4(texelFetch(prevT,ivec2(x,y),0),texelFetch(prevT,ivec2(x+1,y),0),texelFetch(prevT,ivec2(x+2,y),0),texelFetch(prevT,ivec2(x+3,y),0));}
-      void main(){vec3 transformed=position;
+      void main(){vec3 dn=normal,transformed=position;transformed+=dent(position,dn);vec3 rest=transformed;
 #include <skinbase_vertex>
 #include <skinning_vertex>
-       a=projectionMatrix*viewMatrix*vec4(transformed,1.);vec4 p=vec4(position,1.);vec4 q=(pb(skinIndex.x)*skinWeight.x+pb(skinIndex.y)*skinWeight.y+pb(skinIndex.z)*skinWeight.z+pb(skinIndex.w)*skinWeight.w)*p;b=pVP*vec4(q.xyz,1.);gl_Position=a;}`, fragmentShader: 'varying vec4 a,b;uniform sampler2D tDepth;uniform vec2 res;void main(){if(gl_FragCoord.z>texture2D(tDepth,gl_FragCoord.xy/res).x+.0006)discard;gl_FragColor=vec4((a.xy/a.w-b.xy/b.w)*.5,0.,1.);}' });
+       a=projectionMatrix*viewMatrix*vec4(transformed,1.);vec4 p=vec4(rest,1.);vec4 q=(pb(skinIndex.x)*skinWeight.x+pb(skinIndex.y)*skinWeight.y+pb(skinIndex.z)*skinWeight.z+pb(skinIndex.w)*skinWeight.w)*p;b=pVP*vec4(q.xyz,1.);gl_Position=a;}`, fragmentShader: 'varying vec4 a,b;uniform sampler2D tDepth;uniform vec2 res;void main(){if(gl_FragCoord.z>texture2D(tDepth,gl_FragCoord.xy/res).x+.0006)discard;gl_FragColor=vec4((a.xy/a.w-b.xy/b.w)*.5,0.,1.);}' });
     const g = new THREE.Group(); for (const s of meshes) { const k = new THREE.SkinnedMesh(s.geometry, m); k.bind(sk, new THREE.Matrix4()); k.frustumCulled = false; g.add(k); } this.velScene.add(g); const A = { sk, prev, m, g, fresh: true }; this.actors.push(A); return A;
   }
   size(w, h, samples) {

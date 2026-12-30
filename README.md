@@ -46,6 +46,7 @@ Then open http://localhost:5190. It needs a browser with WebGL 2. There is nothi
 - **Breakfall:** when you are being beaten, jump or dodge to flip out. Costs some Focus.
 - **Perfect dodge:** dodge right before a hit lands. It costs 30 Focus. Time slows, and your next punch or kick is a counter the enemy cannot block. The timing gets tighter at higher levels, and enemies start to delay their hits to trick you.
 - **Stamina:** attacks that land are free. Missed or blocked attacks, jumps, dodges and blocking hits use stamina. A perfect block gives some back. It refills when you stop for a moment. If it runs out, you cannot attack, jump or dodge until some comes back. Secret arts and slow-motion counters use none.
+- **Damage shows:** bodies dent, swell and bruise where they are hit, and badly hurt fighters hunch over. You straighten out partly when you heal between fights, and fully at each new level.
 - **Perfect block:** block just before a hit lands to knock the enemy open.
 - An enemy glowing red cannot be blocked. Dodge, or jump.
 

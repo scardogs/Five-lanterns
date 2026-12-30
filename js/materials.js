@@ -7,10 +7,17 @@ const VERT_WORLD = `vec4 wP=vec4(transformed,1.);
  wP=instanceMatrix*wP;
 #endif
  vW=(modelMatrix*wP).xyz;`;
-function patch(m, key, { vp = '', v = '', fp = '', map = '', col = '', rough = '', normal = '', out = '', wrap = null, uniforms = {} }) {
+/** Blows leave the body bent: each dent pushes flesh along the blow, swells around the edge and stays. Worked out in the rest pose, before the bones move it. */
+export const DENTS = 18;
+export const DENT = `uniform vec4 dentP[${DENTS}],dentD[${DENTS}];varying float vD;
+vec3 dent(vec3 p,inout vec3 n){vec3 o=vec3(0.),g=vec3(0.),n0=n;float b=0.;for(int i=0;i<${DENTS};i++){float a=dentD[i].w;if(abs(a)<1e-4)continue;vec3 q=p-dentP[i].xyz,d=dentD[i].xyz;float r=dentP[i].w,s=dot(q,q)/(r*r);if(s>5.)continue;float w=exp(-s*1.5),h=.62+.38*dot(n0,-d),k=w*(1.-w)*1.5;o+=d*a*w*h+n0*a*k*.55;g+=q*(-3./(r*r))*w*a*(h*dot(d,n0)+.55*1.5*(1.-2.*w));b+=w*abs(a)/r;}float m=1./(1.+length(o)*7.);o*=m;n=normalize(n0-g*.85*m);vD=b;return o;}`;
+export const dentUniforms = d => ({ dentP: { value: d.p }, dentD: { value: d.d } });
+/** The shadow has to bend with the body, or dents would shade themselves */
+export function dentShadow(d) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => 'dentShadow'; m.onBeforeCompile = s => { Object.assign(s.uniforms, dentUniforms(d)); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DENT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 dn=normal;transformed+=dent(position,dn);}'); }; return m; }
+function patch(m, key, { dents = null, vp = '', v = '', fp = '', map = '', col = '', rough = '', normal = '', out = '', wrap = null, uniforms = {} }) {
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms);
+    Object.assign(s.uniforms, uniforms); if (dents) { Object.assign(s.uniforms, dentUniforms(dents)); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DENT}`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 dentO=dent(position,objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=dentO;'); }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${vp}`).replace('#include <project_vertex>', `#include <project_vertex>\n${v}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${fp}`).replace('#include <map_fragment>', map).replace('#include <color_fragment>', `#include <color_fragment>\n${col}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`).replace('#include <normal_fragment_maps>', normal).replace('#include <opaque_fragment>', `${out}\n#include <opaque_fragment>`);
     // Subsurface scattering, approximated: light wraps past the shadow edge, red furthest
@@ -57,12 +64,12 @@ vec3 bumpN(vec3 n,float h,float k){vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPo
 float nearK(float s){return smoothstep(s,s*.3,length(vViewPosition));}`;
 export const STAINS = 14;
 /** The fighters: wet lacquer with rain beading on it, and up to 14 blood stains painted onto the body where it was hit */
-export const stickMat = stains => patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .38, clearcoat: .7, clearcoatRoughness: .12 }), 'stick', { vp: VR, v: VRV, fp: BODY + `uniform vec4 stain[${STAINS}];float bl;`, wrap: '.30,.20,.16', uniforms: { time: U.time, stain: { value: stains } },
+export const stickMat = (stains, dents) => patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .38, clearcoat: .7, clearcoatRoughness: .12 }), 'stick', { dents, vp: VR, v: VRV, fp: BODY + `varying float vD;uniform vec4 stain[${STAINS}];float bl;`, wrap: '.30,.20,.16', uniforms: { time: U.time, stain: { value: stains } },
   map: `float mott=n3(vR*34.)*.6+n3(vR*95.)*.4;diffuseColor.rgb*=.82+.36*mott;bl=0.;float bn=n3(vR*58.)*.55+n3(vR*150.)*.45;
    for(int i=0;i<${STAINS};i++){vec4 s=stain[i];if(s.w<=0.)continue;vec3 q=vR-s.xyz;q.y*=q.y<0.?.42:1.;float d=length(q);bl=max(bl,smoothstep(s.w,s.w*.55,d+(bn-.5)*s.w*1.5));}`,
-  col: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.005,.004)*(.6+.8*bn),bl);', // painted after the body colour, so it shows on light and dark alike
+  col: 'float br=smoothstep(.04,.42,vD+(mott-.5)*.12);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.58,.34,.48)+vec3(.060,.008,.026),br*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.005,.004)*(.6+.8*bn),bl);', // painted after the body colour, so it shows on light and dark alike
   rough: 'float drops=smoothstep(.60,.72,n3(vec3(vR.x*150.,vR.y*95.+time*.7*n3(vR*30.),vR.z*150.)));roughnessFactor=mix(mix(.30,.52,mott),.12,max(drops,bl));',
   normal: 'normal=bumpN(normal,n3(vR*170.)*.0005*nearK(6.)+drops*.0005*nearK(4.)+bl*.0012*nearK(7.),1.);' });
-export const clothMat = (side = THREE.FrontSide) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side }), 'cloth' + side, { vp: VR, v: VRV, fp: BODY, uniforms: { time: U.time },
+export const clothMat = (side = THREE.FrontSide, dents = null) => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, side }), 'cloth' + side + !!dents, { dents, vp: VR, v: VRV, fp: BODY, uniforms: { time: U.time },
   map: `float soak=smoothstep(.35,.7,n3(vR*vec3(7.,4.,7.)+3.)+.22);float fuzz=n3(vR*vec3(60.,220.,60.));diffuseColor.rgb*=mix(1.,.56,soak*.85)*(.86+.28*fuzz);`,
   rough: 'roughnessFactor=mix(mix(.90,.52,soak),.30,vK);', normal: `{float f=n3(vR*vec3(19.,10.,19.)+n3(vR*11.)*2.);f=f*f*(3.-2.*f)*.0075+n3(vR*vec3(48.,24.,48.))*.0024;normal=bumpN(normal,(f*(1.-vK*.8)+fuzz*.0003*nearK(5.)),1.);}` });

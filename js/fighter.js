@@ -104,6 +104,8 @@ export class Fighter {
     // breathing and small weight shifts keep a standing body alive
     const calm = this.up ? 0 : this.helpless ? .35 : this.state === 'attack' ? 0 : 1, br = Math.sin(T * 2.3) * calm, sw = Math.sin(T * 1.1) * calm; P.p[1] += br * .006; P.p[0] += sw * .012; P.c[1] += br * .012; P.c[0] += sw * .02; P.L[1] += br * .012 + Math.sin(T * 1.7) * .008 * calm; P.R[1] += br * .010; P.L[2] += sw * .012; P.R[0] += sw * .008;
     if (this.state === 'idle' || this.state === 'block') { const f = this.forward, vf = this.vel.dot(f), vl = this.vel.x * f.z - this.vel.z * f.x, sp = this.vel.length(); P.c[1] += vf * .035; P.c[2] += -vl * .03; P.p[2] += vf * .018; P.p[1] -= Math.min(.03, sp * .012) + Math.abs(Math.sin(T * 6)) * sp * .006; }
+    // the more hurt, the more broken the stance: hunched, head hanging, one side sagging
+    const worn = this.o.sagless ? 0 : smooth(.70, .08, this.hp / this.maxHp) * (this.helpless ? .3 : this.state === 'attack' || this.up ? .35 : 1); this.worn = damp(this.worn || 0, worn, 3, dt); if (this.worn > .01) { const k = this.worn, side = this.seed % 2 > 1 ? 1 : -1, gasp = Math.sin(T * 4.1) * k; P.c[1] += .30 * k + gasp * .035; P.c[2] += .16 * k * side; P.h[1] += .26 * k + gasp * .03; P.h[2] += .30 * k * side; P.p[1] -= .055 * k; P.p[0] += .03 * k * side; const lo = side > 0 ? P.R : P.L; if (this.state !== 'attack') { lo[1] -= .22 * k; lo[2] -= .05 * k; } }
     // flinch springs
     for (let i = 0; i < 4; i++) { const k = i < 2 ? 210 : 260, d = i < 2 ? 15 : 16; this.lv[i] += (-k * this.lean[i] - d * this.lv[i]) * dt; this.lean[i] = clamp(this.lean[i] + this.lv[i] * dt, -.7, .7); }
     P.c[1] += this.lean[0]; P.c[2] += this.lean[1]; P.h[1] += this.lean[2] + this.lean[0] * .5; P.h[0] += this.lean[3];

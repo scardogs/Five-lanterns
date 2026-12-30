@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mesh, smin, smax, cone, ell, ball } from './mesher.js';
 import { noise, smooth } from './shared.js';
 import { SHO, HIP, UA, FA, ANK, B } from './rig.js';
-import { stickMat, clothMat, STAINS } from './materials.js';
+import { stickMat, clothMat, dentShadow, STAINS, DENTS } from './materials.js';
 
 const A = Math.SQRT1_2, SX = SHO[0].x, SY = SHO[0].y, HX = HIP[0].x, W = UA + FA;
 const armS = (ax, y) => (ax - SX) * A + (SY - y) * A;
@@ -37,6 +37,7 @@ const stick = o => { const g = o.girth || 1, H = o.fist || 1; return (x, y, z) =
 /** Builds one fighter: body, sash and whatever marks them out (hat, bun, beads). */
 export function buildBody(o, rig) {
   const sk = [], cl = [], g = o.girth || 1, S = o.skin, sash = o.sash, stains = Array.from({ length: STAINS }, () => new THREE.Vector4(0, 0, 0, 0)); let next = 0;
+  const V4 = () => Array.from({ length: DENTS }, () => new THREE.Vector4(0, 0, 0, 0)), dents = { p: V4(), d: V4() }, sp = Array.from({ length: DENTS }, () => ({ set: 0, x: 0, v: 0 })), shade = dentShadow(dents);
   sk.push(toGeo(mesh(stick(o), [-.62, -.01, -.17], [.62, 1.83, .20], .0095), S));
   const belly = o.belly ? .075 : 0, by = o.belly ? 1.0 : 1.03;
   cl.push(toGeo(mesh((x, y, z) => { const r = Math.hypot(x, z - belly * .4) - (.056 * g + belly * .55), d = smax(r, Math.abs(y - by) - .034, .014) + .0035 * Math.sin(y * 210 + noise(x * 16, y * 6, z * 16) * 7); return smin(d, ell(x, y, z, .046, by, .058 * g + belly, .022, .024, .016), .006); }, [-.17, .95, -.15], [.17, 1.09, .19], .0062), sash));
@@ -48,9 +49,16 @@ export function buildBody(o, rig) {
   if (o.buns) head((x, y, z) => smin(ell(x, y, z, 0, 1.775, -.105, .056, .054, .052), ell(x, y, z, 0, 1.745, -.075, .075, .05, .06), .012) + .004 * (noise(x * 60, y * 90, z * 60) - .5), [-.1, 1.66, -.18], [.1, 1.85, .0], hc, .4);
   if (o.beads) { const p = Array.from({ length: 20 }, (_, i) => { const a = i / 20 * Math.PI * 2, c = Math.cos(a); return [Math.sin(a) * .098, 1.475 - .09 * Math.max(0, c) + .015 * Math.abs(Math.sin(a)), c * .10]; }); cl.push(toGeo(mesh((x, y, z) => { let d = 1; for (const q of p) d = Math.min(d, ball(x, y, z, ...q, .0175)); return d; }, [-.13, 1.34, -.14], [.13, 1.53, .14], .0058), [.20, .09, .02], B.chest, 1)); }
   if (o.scarf) cl.push(toGeo(mesh((x, y, z) => { const r = Math.hypot(x, z * 1.05) - .058, q = y - 1.505 + z * .12; return Math.hypot(Math.max(0, r), Math.max(0, Math.abs(q) - .014)) - .017 + .004 * Math.sin(y * 170 + noise(x * 14, y * 6, z * 14) * 8); }, [-.12, 1.44, -.12], [.12, 1.57, .12], .0065), sash, B.neck));
-  const group = new THREE.Group(), I = new THREE.Matrix4(), skinned = [], add = (gs, mat) => { const m = new THREE.SkinnedMesh(gs.length > 1 ? mergeGeometries(gs) : gs[0], mat); m.bind(rig.skeleton, I); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); skinned.push(m); };
-  add(sk, stickMat(stains)); add(cl, clothMat());
-  return { group, skinned, stains,
+  const group = new THREE.Group(), I = new THREE.Matrix4(), skinned = [], add = (gs, mat) => { const m = new THREE.SkinnedMesh(gs.length > 1 ? mergeGeometries(gs) : gs[0], mat); m.bind(rig.skeleton, I); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.customDepthMaterial = shade; group.add(m); skinned.push(m); };
+  add(sk, stickMat(stains, dents)); add(cl, clothMat(THREE.FrontSide, dents));
+  return { group, skinned, stains, dents,
+    /** Bend the body at a point of the rest pose. The flesh gives far more at first, wobbles, and settles into what stays. */
+    dent(p, dir, r, depth, max) {
+      let i = dents.p.findIndex((q, k) => sp[k].set > 0 && Math.abs(q.w - r) < r * .5 && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < r * .55 && dents.d[k].x * dir.x + dents.d[k].y * dir.y + dents.d[k].z * dir.z > .2); if (i < 0) { i = sp.findIndex(s => !s.set); if (i < 0) i = sp.reduce((a, s, k) => s.set < sp[a].set ? k : a, 0); sp[i].set = sp[i].x = 0; dents.p[i].set(p.x, p.y, p.z, r); dents.d[i].set(dir.x, dir.y, dir.z, 0); }
+      const d = dents.d[i], s = sp[i], a = .45, l = Math.hypot(d.x + (dir.x - d.x) * a, d.y + (dir.y - d.y) * a, d.z + (dir.z - d.z) * a) || 1; d.set((d.x + (dir.x - d.x) * a) / l, (d.y + (dir.y - d.y) * a) / l, (d.z + (dir.z - d.z) * a) / l, d.w); s.set = Math.min(max, s.set + depth); s.v += Math.min(3.2, depth * 85); },
+    settle(dt) { for (let i = 0; i < DENTS; i++) { const s = sp[i]; if (!s.set && Math.abs(s.x) < 1e-4) { dents.d[i].w = 0; continue; } const n = Math.ceil(dt / .009); for (let k = 0; k < n; k++) { s.v += ((s.set - s.x) * 900 - s.v * 17) * dt / n; s.x += s.v * dt / n; } dents.d[i].w = Math.max(-.02, Math.min(.095, s.x)); } },
+    /** Healing straightens the body: k = 1 is good as new */
+    mend(k) { for (const s of sp) { s.set *= 1 - k; if (s.set < .002) s.set = 0; } },
     /** Paint blood at a point of the rest pose */
-    stain(p, r) { stains[next].set(p.x, p.y, p.z, r); next = (next + 1) % STAINS; }, wash(dt) { for (const s of stains) if (s.w > 0) s.w = Math.max(0, s.w - dt * .0011); }, clean() { for (const s of stains) s.w = 0; } };
+    stain(p, r) { stains[next].set(p.x, p.y, p.z, r); next = (next + 1) % STAINS; }, wash(dt) { for (const s of stains) if (s.w > 0) s.w = Math.max(0, s.w - dt * .0011); }, clean() { for (const s of stains) s.w = 0; for (let i = 0; i < DENTS; i++) { sp[i].set = sp[i].x = sp[i].v = 0; dents.d[i].w = 0; } } };
 }
