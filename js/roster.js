@@ -44,9 +44,9 @@ export const TOTAL = LEVELS.length * 5;
 export function opponent(n) {
   const L = n / 5 | 0, i = n % 5, b = FOES[i], v = LEVELS[L], d = n / (TOTAL - 1), boss = i === 4, more = b.more.slice(0, Math.floor(L * .62 + (boss && L ? 1 : 0)));
   return { ...b, body: i, name: v.foes[i][0], say: v.foes[i][1], glow: d, boss,
-    hp: b.hp * lerp(.95, 2.7, d) * (boss ? 1.12 : 1), power: b.power * lerp(.82, 2.55, d ** 1.4), speed: b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + L * .006 : 1),
-    rest: [lerp(1.15, .10, d ** .7), lerp(2.0, .50, d ** .7)], guardP: Math.min(.55, b.guard + d * .22), dodgeP: Math.min(.34, b.dodge + d * .12), parryP: Math.min(.32, b.parry + d * .18),
-    wit: lerp(.15, .95, d), feint: lerp(.04, .5, d), escape: Math.round(lerp(11, 5, d)), juggle: L < 2 ? 0 : 1 + (L / 3 | 0), kip: L > 2, quick: lerp(.85, .35, d), combos: L > 5 ? [...b.combos.slice(1), ...more, ...more] : [...b.combos, ...more] };
+    hp: b.hp * lerp(1.05, 2.8, d) * (boss ? 1.12 : 1), power: b.power * lerp(1.18, 2.75, d ** 1.25), speed: b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + L * .006 : 1),
+    rest: [lerp(.62, .06, d ** .6), lerp(1.2, .36, d ** .6)], guardP: Math.min(.55, b.guard + d * .22), dodgeP: Math.min(.52, .10 + b.dodge * .8 + d * .32), parryP: Math.min(.32, b.parry + d * .18),
+    wit: lerp(.28, .98, d), feint: lerp(.04, .5, d), escape: Math.round(lerp(11, 5, d)), juggle: L < 2 ? 0 : 1 + (L / 3 | 0), kip: L > 2, quick: lerp(.85, .35, d), combos: L > 5 ? [...b.combos.slice(1), ...more, ...more] : [...b.combos, ...more] };
 }
 /** You grow a little with every level you clear */
 export const growth = L => ({ hp: 1 + L * .07, power: 1 + L * .075 });

@@ -18,21 +18,26 @@ export class Fighter {
     this.P = { spin: 0 }; for (const k in LAY) this.P[k] = this.cur.subarray(LAY[k][0], LAY[k][0] + LAY[k][1]);
     this.pos = V(); this.vel = V(); this.push = V(); this.yaw = 0; this.feet = [0, 1].map(() => ({ pos: V(), yaw: 0, pitch: 0, plant: V(), pyaw: 0, step: -1, from: V(), fyaw: 0, dur: .2, air: false })); this.lean = [0, 0, 0, 0]; this.lv = [0, 0, 0, 0]; this.events = []; this.seed = Math.random() * 10; this.maxHp = o.hp || 100; this.reset(0, 0, 0);
   }
-  reset(x, z, yaw) { this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.push.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp; this.bal = 0; this.focus = 0; this.state = 'idle'; this.t = 0; this.move = null; this.anim = null; this.blend = 1; this.inv = 0; this.blockT = 9; this.lastBlock = 9; this.combo = []; this.balWait = 0; this.cur.set(this.base); this.from.set(this.base); this.lean.fill(0); this.lv.fill(0); this.clock = 0; this.lastHurt = -9; this.dodgedAt = -9; this.y = 0; this.vy = 0; this.up = false; this.jug = 0; this.run = 0; this.airN = 0; this.jumps = 0; this.hitN = 0; this.slammed = false; this.dip = 0; for (const i of [0, 1]) { const f = this.feet[i]; this.footGoal(i, f.plant); f.pos.copy(f.plant); f.pyaw = f.yaw = yaw + this.base[LAY[i ? 'aR' : 'aL'][0]]; f.step = -1; f.air = false; } }
+  reset(x, z, yaw) { this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.push.set(0, 0, 0); this.yaw = yaw; this.hp = this.maxHp; this.bal = 0; this.focus = 0; this.sta = 100; this.owe = 0; this.staWait = 0; this.winded = false; this.state = 'idle'; this.t = 0; this.move = null; this.anim = null; this.blend = 1; this.inv = 0; this.blockT = 9; this.lastBlock = 9; this.combo = []; this.balWait = 0; this.cur.set(this.base); this.from.set(this.base); this.lean.fill(0); this.lv.fill(0); this.clock = 0; this.lastHurt = -9; this.dodgedAt = -9; this.y = 0; this.vy = 0; this.up = false; this.jug = 0; this.run = 0; this.airN = 0; this.jumps = 0; this.hitN = 0; this.slammed = false; this.dip = 0; for (const i of [0, 1]) { const f = this.feet[i]; this.footGoal(i, f.plant); f.pos.copy(f.plant); f.pyaw = f.yaw = yaw + this.base[LAY[i ? 'aR' : 'aL'][0]]; f.step = -1; f.air = false; } }
+  /** Moves cost breath. At zero you are winded, and must recover a little before you can attack, jump or dodge. */
+  spend(n) { if (!this.tires || n <= 0) return; this.sta -= n; this.staWait = .5; if (this.sta <= 0) { this.sta = 0; if (!this.winded) { this.winded = true; this.events.push({ k: 'winded' }); } } }
+  /** An attack is only paid for if it misses or is blocked. Landing it clears the debt. */
+  settle() { const n = this.owe; this.owe = 0; if (n) this.spend(n); }
   get busy() { return this.state !== 'idle' && this.state !== 'block'; }
   /** Lying down or out: cannot be hit */
   get helpless() { return ['fall', 'down', 'rise', 'ko'].includes(this.state); }
   get forward() { return V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   begin(state, anim, blend = .06) { this.from.set(this.cur); for (const j of [0, LAY.flip[0], LAY.flip[0] + 1]) this.from[j] = wrap(this.from[j]); this.state = state; this.anim = anim; this.t = 0; this.move = null; this.landed = false; this.blendDur = blend; this.blend = 0; if (state !== 'attack') this.combo = []; }
   idle(blend = .14) { this.begin('idle', null, blend); }
-  attack(name) { const m = MOVES[name]; this.tempo = Math.random() < (this.o.feint || 0) ? .42 + Math.random() * .25 : 1; // some blows hang in the air before they come
+  attack(name) { const m = MOVES[name]; this.settle(); if (this.tires && !m.special) { this.owe = clamp(m.multi ? 18 : 3 + m.dmg * .8, 6, 18); this.staWait = .5; } this.tempo = Math.random() < (this.o.feint || 0) ? .42 + Math.random() * .25 : 1; // some blows hang in the air before they come
     this.begin('attack', m, 0); this.move = m; this.moveName = name; this.combo = [...this.combo, name]; this.hitN = 0; this.hopped = false; if (this.up && m.vy) { this.hopped = true; this.vy = Math.max(this.vy, m.slam ? 2.6 : 1.7); this.airN++; } this.id = (this.id || 0) + 1; this.events.push({ k: m.special ? 'charge' : 'effort', heavy: m.heavy }); }
-  jump(x = 0, z = 0) { const twice = this.up; this.begin('jump', twice ? REACT.somersault : REACT.jump, .05); this.up = true; this.vy = twice ? 4.4 : 5.0; this.jumps++; const f = this.forward; this.vel.copy(f).multiplyScalar(z * 3.8).addScaledVector(V(f.z, 0, -f.x), x * 3.2); this.events.push({ k: 'leap' }); }
+  jump(x = 0, z = 0) { this.spend(12); const twice = this.up; this.begin('jump', twice ? REACT.somersault : REACT.jump, .05); this.up = true; this.vy = twice ? 4.4 : 5.0; this.jumps++; const f = this.forward; this.vel.copy(f).multiplyScalar(z * 3.8).addScaledVector(V(f.z, 0, -f.x), x * 3.2); this.events.push({ k: 'leap' }); }
   /** Flip out of a beating */
   escape() { const f = this.forward; this.jug = this.run = 0; this.slammed = false; this.begin('dodge', REACT.flipB, .05); this.push.copy(f).multiplyScalar(-5.4); this.up = true; this.vy = Math.max(2.8, 3.2 - this.y); this.inv = .42; this.events.push({ k: 'leap' }); }
   /** The blow being struck right now */
   get blow() { const w = this.move.w; return w[Math.min(this.hitN, w.length - 1)]; }
   dodge(ax, az) { // ax: sideways (+ left), az: forward
+    this.spend(18);
     const f = this.forward, l = V(f.z, 0, -f.x), side = Math.abs(ax) > Math.abs(az) && ax !== 0; this.begin('dodge', REACT[side ? ax > 0 ? 'dodgeL' : 'dodgeR' : 'dodgeB'], .04); const d = side ? l.multiplyScalar(Math.sign(ax)).addScaledVector(f, .25) : f.multiplyScalar(az > 0 ? 1 : -1); this.push.copy(d).multiplyScalar(6.6); this.inv = .27; this.dodgeGap = this.clock - this.dodgedAt; this.dodgedAt = this.clock; this.events.push({ k: 'dodge' }); }
   canChain() { return this.state === 'idle' || this.state === 'block' || this.state === 'attack' && this.t > this.move.next; }
   key(pose) { let a = this.cache.get(pose); if (!a) this.cache.set(pose, a = flat(this.stance, pose)); return a; }
@@ -43,7 +48,7 @@ export class Fighter {
     const d = V().subVectors(this.pos, from.pos).setY(0).normalize(), facing = this.forward.dot(d) < -.2;
     if (this.state === 'block' && facing && !m.heavy) {
       if (this.blockT < (this.o.parry || .20) && this.lastBlock > .32) { this.begin('parry', REACT.parry, .03); this.focus = Math.min(100, this.focus + 18); from.bal += 30; from.begin('hit', REACT.stagger, .06); from.t = .0; from.stun = .75; from.push.copy(d).multiplyScalar(-2.0); from.checkBalance(); return 'parry'; }
-      this.hurt(m.dmg * .12 * (from.o.power || 1)); this.bal += m.bal * .75; this.balWait = 1.1; this.push.copy(d).multiplyScalar(m.push * .55); this.anim = REACT.guard; this.from.set(this.cur); this.t = 0; if (this.hp <= 0) this.ko(d, m); else this.checkBalance(); return 'block';
+      this.spend(m.dmg * .7); this.hurt(m.dmg * .12 * (from.o.power || 1)); this.bal += m.bal * .75; this.balWait = 1.1; this.push.copy(d).multiplyScalar(m.push * .55); this.anim = REACT.guard; this.from.set(this.cur); this.t = 0; if (this.hp <= 0) this.ko(d, m); else this.checkBalance(); return 'block';
     }
     const open = this.state === 'hit' && this.anim === REACT.stagger; this.run++; this.hurt(m.dmg * (from.o.power || 1) * (open ? 1.35 : 1) * Math.max(.4, 1 - .07 * this.jug) * Math.max(.5, 1 - .03 * this.run)); this.bal += m.bal; this.balWait = 1.4;
     const s = this.scale, k = m.push * .5; this.kick(-k * .35, (m.side || 0) * .5, m.aim === 'head' ? -k * .9 : k * .2, (m.side || 0) * 1.2);
@@ -69,6 +74,8 @@ export class Fighter {
   }
   /** inp: {x: strafe left+, z: forward+, block} */
   update(dt, opp, inp) {
+    if (this.owe && (this.state !== 'attack' || this.t > this.move.w.at(-1).hit[1] + .02)) this.settle();
+    if (this.tires) { this.staWait -= dt; if (this.staWait < 0) this.sta = Math.min(100, this.sta + dt * (this.state === 'block' ? 16 : this.winded ? 30 : 36)); if (this.winded && this.sta >= 30) this.winded = false; }
     this.clock += dt; this.inv -= dt; this.balWait -= dt; if (this.balWait < 0) this.bal = Math.max(0, this.bal - 16 * dt); const to = V().subVectors(opp.pos, this.pos).setY(0), dist = to.length() || .01, want = Math.atan2(to.x, to.z); let st = this.state;
     const rate = st === 'attack' && (this.move.vy || this.move.multi) ? clamp(this.t < this.move.hit[0] - .05 ? this.o.wind || 1 : this.o.speed || 1, .85, 1.3) : st === 'attack' ? this.t < this.move.hit[0] - .05 ? this.o.wind || 1 : this.o.speed || 1 : 1; this.t += dt * (st === 'attack' && this.t < this.move.hit[0] - .05 ? rate * this.tempo : rate); this.blend = Math.min(1, this.blend + dt / Math.max(.001, this.blendDur || .1));
     if (this.up && (this.helpless || st === 'air')) this.t = Math.min(this.t, .13 + smooth(1.5, -4, this.vy) * .12); if (st !== 'hit' && st !== 'air') { this.calm = (this.calm || 0) + dt; if (this.calm > .4) this.run = 0; } else this.calm = 0;
@@ -79,7 +86,7 @@ export class Fighter {
     // heading and ground movement
     st = this.state;
     if (!this.helpless && st !== 'hit' && st !== 'air' && st !== 'show') { const turn = st === 'attack' ? this.t < this.move.hit[0] - .04 ? 7 : 0 : 13; this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-turn * dt)); }
-    const f = this.forward, go = V(); if (this.state === 'idle' || this.state === 'block') { const s = (this.state === 'block' ? .8 : inp.z > 0 ? 2.5 : 2.0) * (this.o.walk || 1); go.copy(f).multiplyScalar(inp.z).addScaledVector(V(f.z, 0, -f.x), inp.x); if (go.length() > 1) go.normalize(); go.multiplyScalar(s); }
+    const f = this.forward, go = V(); if (this.state === 'idle' || this.state === 'block') { const s = (this.state === 'block' ? .8 : inp.z > 0 ? 2.5 : 2.0) * (this.o.walk || 1) * (this.winded ? .7 : 1); go.copy(f).multiplyScalar(inp.z).addScaledVector(V(f.z, 0, -f.x), inp.x); if (go.length() > 1) go.normalize(); go.multiplyScalar(s); }
     if (this.state === 'attack') { const m = this.move, [a, b] = m.stepAt || [0, m.multi && !m.vy ? m.hit[1] : m.hit[0] + .02]; if (this.t > a && this.t < b) { const gap = dist - m.reach * .80, left = Math.max(.04, (b - this.t) / rate); go.copy(f).multiplyScalar(clamp(m.multi ? gap * 12 : gap / left, -.6, m.step * 2.1)); } }
     if (this.state === 'attack') { const m = this.move; if (m.vy && !this.hopped && this.t >= m.at) { this.hopped = true; this.up = true; this.vy = m.vy * (m.launch || m.slam || m.special || opp.y > .3 ? 1 : .8); this.events.push({ k: 'leap' }); } if (m.fly && this.up && this.t >= (m.flyAt ?? m.at) && this.t < m.hit[1]) { const gap = dist - m.reach * .72; go.copy(f).multiplyScalar(m.fly < 0 ? m.fly : clamp(gap * 9, -.4, m.fly)); } else if (this.up && m.vy) go.set(0, 0, 0); }
     if (this.state === 'jump') go.copy(this.vel).addScaledVector(f, inp.z * 1.2).addScaledVector(V(f.z, 0, -f.x), inp.x * 1.2).clampLength(0, 4);

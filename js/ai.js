@@ -6,16 +6,20 @@ const reachOf = m => m.reach + (m.fly > 0 ? Math.min(2.2, m.fly * .3) : m.stepAt
 const rateOf = f => { const m = f.move, r = f.t < m.hit[0] - .05 ? f.o.wind || 1 : f.o.speed || 1; return (m.vy || m.multi ? Math.min(1.3, Math.max(.85, r)) : r) * (f.t < m.hit[0] - .05 ? f.tempo || 1 : 1); };
 export class Brain {
   constructor(f) { this.f = f; this.reset(); }
-  reset() { this.wait = R(.9, 1.4); this.plan = []; this.side = P(.5) ? 1 : -1; this.turn = R(1, 2); this.guard = 0; this.seen = 0; this.near = 1.9; this.mem = {}; delete this.parryAt; }
+  reset() { this.wait = R(.9, 1.4); this.plan = []; this.side = P(.5) ? 1 : -1; this.turn = R(1, 2); this.guard = 0; this.seen = 0; this.near = 1.9; this.mem = {}; delete this.parryAt; delete this.slipAt; this.riposte = 0; }
   update(dt, foe) {
     const f = this.f, o = f.o, inp = { x: 0, z: 0, block: false }, dist = f.pos.distanceTo(foe.pos), rest = () => R(...o.rest) * (f.hp < f.maxHp * .4 ? .65 : 1); this.wait -= dt; this.turn -= dt; this.guard -= dt; if (this.turn < 0) { this.turn = R(.8, 2.2); this.side = P(.25) ? 0 : -this.side || 1; this.near = R(1.55, 2.5); }
     // being beaten: the better ones flip out of it
-    if ((f.state === 'hit' || f.state === 'air') && f.run >= o.escape && (f.state === 'hit' || f.vy < 0)) { f.escape(); this.plan = []; this.wait = R(.1, .5); return inp; }
+    if ((f.state === 'hit' || f.state === 'air') && f.run >= o.escape && !(foe.state === 'attack' && foe.move.special) && (f.state === 'hit' || f.vy < 0)) { f.escape(); this.plan = []; this.wait = R(.1, .5); return inp; }
     if (threat(foe, dist) && this.seen !== foe.id) {
       this.seen = foe.id; const m = foe.move, used = this.mem[foe.moveName] = (this.mem[foe.moveName] || 0) + 1; for (const k in this.mem) this.mem[k] *= .93; // the same trick stops working
-      if (!f.busy) { const learn = Math.min(.35, Math.max(0, used - 1.5) * .10 * o.wit), a = o.parryP + learn * .5, b = a + o.dodgeP, c = b + o.guardP + learn, p = Math.random(); if (p < a && !m.heavy) this.parryAt = m.hit[0] - .10; else if (p < b || m.heavy && P(o.wit * .75)) { if (P(.45)) f.dodge(this.side || 1, 0); else f.dodge(0, -1); this.wait = Math.min(this.wait, R(.15, .5)); } else if (p < c) this.guard = m.multi ? m.hit[1] - foe.t + .1 : R(.3, .6); }
+      if (!f.busy && m.special) { if (P(.35 * o.wit)) this.slipAt = m.hit[0] - .15; } // a secret art mostly gets its due
+      else if (!f.busy) { const learn = Math.min(.35, Math.max(0, used - 1.5) * .10 * o.wit), a = o.parryP + learn * .3, b = a + o.dodgeP + learn * .6, c = Math.min(.93, b + o.guardP + learn * .5), p = Math.random(); if (p < a && !m.heavy) this.parryAt = m.hit[0] - .10; else if (p < b || m.heavy && P(o.wit * .5)) this.slipAt = m.hit[0] - .15; else if (p < c) this.guard = m.multi ? m.hit[1] - foe.t + .1 : R(.3, .6); }
     }
     if (this.parryAt !== undefined) { if (foe.state !== 'attack') delete this.parryAt; else if (foe.t > this.parryAt) { this.guard = .3; delete this.parryAt; } }
+    // slip the blow at the last moment, then answer it
+    if (this.slipAt !== undefined) { if (foe.state !== 'attack' || f.busy) delete this.slipAt; else if (foe.t >= this.slipAt) { delete this.slipAt; this.guard = 0; if (foe.move.wide || P(.4)) f.dodge(0, -1); else f.dodge(this.side || 1, 0); this.riposte = P(.35 + o.wit * .6) ? 1 : 0; return inp; } }
+    if (this.riposte && !f.busy) { this.riposte = 0; if (!foe.helpless && foe.state !== 'air' && dist < 3.4) { this.plan = [...pick(dist > 1.9 ? [['flykick'], ['cross', 'hook'], ['flykick']] : o.combos)]; this.wait = R(.4, .9); f.attack(this.plan.shift()); return inp; } }
     if (f.state === 'parry') this.wait = 0;
     // an opening: a missed blow, a broken stance
     if (!f.busy && !foe.helpless && dist < 2.3 && this.wait > .12 && (foe.state === 'attack' && foe.t > foe.move.hit[1] && !foe.landed || foe.state === 'hit' && foe.stun > .7)) { if (this.eyed !== foe.id) { this.eyed = foe.id; if (P(o.wit)) { this.wait = 0; this.guard = 0; } } }
@@ -35,9 +39,10 @@ export class Autopilot {
   update(dt, foe) {
     const f = this.f, inp = { x: 0, z: 0, block: false }, d = f.pos.distanceTo(foe.pos); this.wait -= dt; this.hold -= dt; if (f.helpless) return inp;
     if ((f.state === 'hit' || f.state === 'air') && f.run >= 4 && f.focus >= 30 && P(this.skill * dt * 6)) { f.focus -= 30; f.escape(); return inp; }
-    if (threat(foe, d) && foe.id !== this.id) { const lead = (foe.move.hit[0] - foe.t) / rateOf(foe); if (lead < .16) { this.id = foe.id; if (P(this.skill)) { if (foe.move.heavy) { if (!f.busy || f.state === 'attack' && f.t > f.move.hit[1]) { this.str = []; if (foe.move.wide) f.dodge(0, -1); else f.dodge(P(.5) ? 1 : -1, 0); } } else { this.str = []; this.hold = foe.move.multi ? foe.move.hit[1] - foe.t + .1 : .34; } } } }
+    if (threat(foe, d) && foe.id !== this.id) { const lead = (foe.move.hit[0] - foe.t) / rateOf(foe); if (lead < .16) { this.id = foe.id; if (P(this.skill)) { if (foe.move.heavy && !f.winded) { if (!f.busy || f.state === 'attack' && f.t > f.move.hit[1]) { this.str = []; if (foe.move.wide) f.dodge(0, -1); else f.dodge(P(.5) ? 1 : -1, 0); } } else { this.str = []; this.hold = foe.move.multi ? foe.move.hit[1] - foe.t + .1 : .34; } } } }
     inp.block = this.hold > 0; if (inp.block) return inp;
     if (f.focus >= 100 && !f.busy && d < 1.9 && !foe.helpless && foe.state !== 'attack') { f.focus = 0; f.attack(f.o.special || 'dragon'); return inp; }
+    if (f.winded) { this.str = []; if (!f.busy) inp.z = d < 2.4 ? -1 : 0; return inp; }
     if (this.str.length && f.state === 'attack' && f.canChain()) { if (f.landed) f.attack(this.str.shift()); else this.str = []; return inp; } if (f.busy || foe.helpless) return inp;
     if (this.wait < 0 && d > 2.2 && d < 3.8 && foe.state !== 'attack' && P(.03)) { f.attack('flykick'); this.wait = R(.5, 1.2); return inp; }
     if (d > 1.45) inp.z = 1; else if (this.wait < 0 && (foe.state !== 'attack' || foe.t > foe.move.hit[1])) { this.str = [...pick(STR)]; f.attack(this.str.shift()); this.wait = R(.35, 1.0); } inp.x = .3; return inp;

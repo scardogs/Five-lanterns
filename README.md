@@ -45,10 +45,11 @@ Then open http://localhost:5190. It needs a browser with WebGL 2. There is nothi
 - **Whirlwind:** kick, kick, kick.
 - **Breakfall:** when you are being beaten, jump or dodge to flip out. Costs some Focus.
 - **Perfect dodge:** dodge right before a hit lands. It costs 30 Focus. Time slows, and your next punch or kick is a counter the enemy cannot block. The timing gets tighter at higher levels, and enemies start to delay their hits to trick you.
+- **Stamina:** attacks that land are free. Missed or blocked attacks, jumps, dodges and blocking hits use stamina. A perfect block gives some back. It refills when you stop for a moment. If it runs out, you cannot attack, jump or dodge until some comes back. Secret arts and slow-motion counters use none.
 - **Perfect block:** block just before a hit lands to knock the enemy open.
 - An enemy glowing red cannot be blocked. Dodge, or jump.
 
-Your place is saved after every win. You heal fully at each new level and grow a little stronger. Later enemies hit harder, attack faster, escape your combos, juggle you in the air and learn the moves you repeat.
+Your place is saved after every win. You heal fully at each new level and grow a little stronger. Later enemies hit harder, attack faster, slip your attacks and hit back, escape your combos, juggle you in the air and learn the moves you repeat.
 
 Settings has picture quality, sound, and a switch to turn blood off.
 
