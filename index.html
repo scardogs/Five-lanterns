@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Five Lanterns</title>
+<meta name="description" content="A stick-man kung fu game in a rain-soaked temple. Beat five masters and light their lanterns.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=%E4%BA%94%E7%81%AF%E5%AF%BA&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/utils/BufferGeometryUtils.js":"./vendor/BufferGeometryUtils.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js"}}</script>
+</head><body data-mode="load">
+<canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
+<section id="load"><h1>Five Lanterns</h1><p class="by">Created by John Michael Escarlan</p><div class="track"><div id="bar"></div></div><p id="loadmsg" role="status">Starting</p></section>
+<section id="title"><span class="han" aria-hidden="true">五灯</span><h1>Five Lanterns</h1><p class="by">Created by John Michael Escarlan</p><p class="lede">Five masters guard this temple. Each keeps one lantern dark. Beat them, one by one, and light the courtyard before the rain washes you away.</p><button id="play" class="go">Enter the temple</button><p id="best"></p>
+<dl><dt>Move</dt><dd>W A S D or arrows</dd><dt>Punch</dt><dd>J</dd><dt>Kick</dt><dd>K</dd><dt>Block</dt><dd>hold L</dd><dt>Dodge</dt><dd>Space</dd><dt>Dragon palm</dt><dd>I, when focus is full</dd></dl></section>
+<div id="hud">
+<div class="life you"><b>You</b><div class="hp"><i id="hp0b"></i><i id="hp0"></i></div><div class="bal"><i id="bal0"></i></div></div>
+<div id="lamps" aria-label="Lanterns lit"></div>
+<div class="life foe"><b id="foe"></b><div class="hp"><i id="hp1b"></i><i id="hp1"></i></div><div class="bal"><i id="bal1"></i></div></div>
+<div id="say" role="status"></div><div id="sub"></div><div id="tip"></div><div id="combo"></div>
+<div id="focus"><div><i id="foc"></i></div><small id="foclabel">Focus</small></div></div>
+<div id="pads"><div id="stick"><i></i></div><div id="acts"><button data-a="special" id="padsp">Palm</button><button data-a="kick">Kick</button><button data-a="punch">Punch</button><button data-a="dodge">Dodge</button><button data-a="block">Block</button></div></div>
+<section id="pause"><h2>Paused</h2><button id="resume" class="go">Resume</button><button id="restart">Start again</button><button id="quit">Back to title</button></section>
+<section id="end"><h2 id="endtitle"></h2><p id="endtext"></p><div class="row"><div><b id="r1"></b><small>Fight time</small></div><div><b id="r2"></b><small>Lanterns lit</small></div><div><b id="r3"></b><small>Longest combo</small></div></div><button id="again" class="go"></button><button id="home">Back to title</button></section>
+<nav><button id="optbtn" aria-expanded="false" aria-controls="opts">Settings</button><button id="pausebtn">Pause</button></nav>
+<aside id="opts" aria-label="Settings"><label>Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Blood <select id="blood"><option value="1">On</option><option value="0">Off</option></select></label><label>Sound <select id="sound"><option value="1">On</option><option value="0">Off</option></select></label></aside>
+<p id="credit">Created by John Michael Escarlan</p>
+<script type="module" src="js/main.js"></script>
+</body></html>
