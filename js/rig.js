@@ -30,10 +30,13 @@ export class Rig {
   /** Where a point of the rest pose ends up when it is carried by bone i */
   point(i, v, out = V()) { return out.copy(v).sub(this.r[i]).multiplyScalar(this.scale).applyQuaternion(this.q[i]).add(this.p[i]); }
   /** P: pose object (see moves.js). feet: [{pos,yaw,pitch}] in world space */
-  solve(P, x, y, z, yaw, scale, feet) {
+  solve(P, x, y, z, yaw, scale, feet, flip) {
     const s = this.scale = scale, R = this.rootQ.setFromAxisAngle(UP, yaw), off = (a, b, q) => V().subVectors(a, b).multiplyScalar(s).applyQuaternion(q);
-    this.root.compose(V(x, y, z), R, V(s, s, s)); const w = a => V(a[0], a[1], a[2]).applyMatrix4(this.root), d = a => V(a[0], a[1], a[2]).applyQuaternion(R).normalize();
-    const ank = [], fq = []; for (const i of [0, 1]) { const f = feet[i], q = new THREE.Quaternion().setFromAxisAngle(UP, f.yaw), t = new THREE.Quaternion().setFromAxisAngle(RX, f.pitch); fq[i] = q.clone().multiply(t); ank[i] = V(0, ANK, -BALL).applyQuaternion(t).add(V(0, 0, BALL)).applyQuaternion(q).multiplyScalar(s).add(f.pos); }
+    this.root.compose(V(x, y, z), R, V(s, s, s));
+    // somersaults: the whole body turns about its middle
+    let F = null; const pv = V(x, y + .98 * s, z); if (flip && (flip[0] || flip[1])) { F = R.clone().multiply(new THREE.Quaternion().setFromEuler(eul.set(flip[0], 0, flip[1], 'XYZ'))).multiply(R.clone().invert()); mx.compose(pv, F, V(1, 1, 1)); this.root.premultiply(new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z)).premultiply(mx); R.premultiply(F); }
+    const w = a => V(a[0], a[1], a[2]).applyMatrix4(this.root), d = a => V(a[0], a[1], a[2]).applyQuaternion(R).normalize();
+    const ank = [], fq = []; for (const i of [0, 1]) { const f = feet[i], q = new THREE.Quaternion().setFromAxisAngle(UP, f.yaw), t = new THREE.Quaternion().setFromAxisAngle(RX, f.pitch); fq[i] = q.clone().multiply(t); ank[i] = V(0, ANK, -BALL).applyQuaternion(t).add(V(0, 0, BALL)).applyQuaternion(q).multiplyScalar(s).add(f.pos); if (F) { ank[i].sub(pv).applyQuaternion(F).add(pv); fq[i].premultiply(F); } }
     const pq = ypr(...P.pr, R), cq = ypr(...P.c, R), hq = ypr(...P.h, R), pp = w(P.p), L = (TH + SH) * s * .992;
     for (const i of [0, 1]) { const h = pp.clone().add(off(HIP[i], J.pelvis, pq)), dx = h.x - ank[i].x, dz = h.z - ank[i].z, m = Math.min(Math.hypot(dx, dz), L * .97), top = ank[i].y + Math.sqrt(L * L - m * m); if (h.y > top) pp.y -= (h.y - top) * (1 - P[i ? 'gR' : 'gL'][0]); }
     const sq = half(pq, cq), nq = half(cq, hq), sp = pp.clone().add(off(J.spine, J.pelvis, pq)), ch = sp.clone().add(off(J.chest, J.spine, sq)), nk = ch.clone().add(off(J.neck, J.chest, cq)), hd = nk.clone().add(off(J.head, J.neck, nq));

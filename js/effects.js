@@ -65,3 +65,28 @@ export class Rain {
   quality(k) { this.streaks.instanceCount = 9000 * k | 0; }
   show(v) { for (const m of this.list) m.visible = v; }
 }
+
+const TN = 22, TK = 8;
+/** Streaks of water thrown off a moving fist or foot: eight ribbons, four for each fighter */
+export class Trails {
+  constructor(scene) {
+    this.t = Array.from({ length: TK }, () => ({ p: Array.from({ length: TN }, () => new THREE.Vector3()), a: new Float32Array(TN), n: 0, col: [1, 1, 1] })); const n = TK * TN * 2, g = this.g = new THREE.BufferGeometry(), I = [];
+    for (let k = 0; k < TK; k++) for (let i = 0; i < TN - 1; i++) { const a = (k * TN + i) * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('c', new THREE.BufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    const e = new Float32Array(n); for (let i = 0; i < n; i++) e[i] = i % 2 * 2 - 1; g.setAttribute('e', new THREE.BufferAttribute(e, 1));
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'attribute vec4 c;attribute float e;varying vec4 vc;varying float ve;void main(){vc=c;ve=e;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 vc;varying float ve;void main(){float k=1.-ve*ve;gl_FragColor=vec4(vc.rgb*(.25+k),vc.a*k*k*.7);}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
+  }
+  clear() { for (const t of this.t) t.n = 0; }
+  /** Give trail k its next point, or null to let it fade */
+  push(k, p, strength, col) { const t = this.t[k]; if (!p) return; if (t.n && t.p[0].distanceToSquared(p) > 1.2) t.n = 0; const l = t.p.pop(); l.copy(p); t.p.unshift(l); t.a.copyWithin(1, 0); t.a[0] = strength; t.n = Math.min(TN, t.n + 1); t.col = col; }
+  update(dt, cam) {
+    const P = this.g.attributes.position.array, C = this.g.attributes.c.array, d = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Vector3(), f = Math.exp(-dt * 9);
+    this.t.forEach((t, k) => { for (let i = 0; i < TN; i++) { t.a[i] *= f; const o = (k * TN + i) * 2, j = Math.min(i, Math.max(0, t.n - 1)), p = t.p[j], a = i < t.n ? t.a[i] * (1 - i / TN) : 0; d.subVectors(t.p[Math.max(0, j - 1)], t.p[Math.min(j + 1, Math.max(0, t.n - 1))]); s.crossVectors(d, q.subVectors(cam.position, p)); if (s.lengthSq() < 1e-9) s.set(0, 1e-4, 0); s.setLength(.042 * (1 - i / TN * .75)); for (const e of [0, 1]) { const z = e ? 1 : -1; P[(o + e) * 3] = p.x + s.x * z; P[(o + e) * 3 + 1] = p.y + s.y * z; P[(o + e) * 3 + 2] = p.z + s.z * z; C.set([...t.col, a], (o + e) * 4); } } });
+    this.g.attributes.position.needsUpdate = this.g.attributes.c.needsUpdate = true;
+  }
+}
+/** Rings of water pushed out across the stone by heavy landings */
+export class Rings {
+  constructor(scene) { const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.r = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 1 }, col: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform float t;uniform vec3 col;${NOISE}void main(){float r=length(q),a=atan(q.y,q.x),w=.07+.16*t,n=n2(vec2(a*6.,r*8.-t*6.));float k=exp(-pow((r-.86-.06*n)/w,2.))*(1.-smoothstep(.9,1.,r))*(1.-t)*(1.-t)*(.5+n);gl_FragColor=vec4(col,k);}` })); m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 1, d: .5, R: 2 }; }); this.n = 0; }
+  add(x, z, R = 2, d = .5, col = [.24, .29, .38]) { const r = this.r[this.n++ % 6]; r.t = 0; r.d = d; r.R = R; r.m.position.set(x, .025, z); r.m.material.uniforms.col.value.set(...col); r.m.visible = true; }
+  update(dt) { for (const r of this.r) if (r.m.visible) { r.t += dt / r.d; if (r.t >= 1) { r.m.visible = false; continue; } r.m.scale.setScalar(.2 + r.R * (1 - (1 - r.t) ** 2.4)); r.m.material.uniforms.t.value = r.t; } }
+}

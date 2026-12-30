@@ -20,7 +20,7 @@ export const LAMPS = 8; // 0-4 are the masters' lanterns, 5-6 hang from the hall
 const v = x => ({ value: x });
 export const MOON = new THREE.Vector3(-.52, .62, .46).normalize();
 export const U = {
-  time: v(0), wind: v(0), flash: v(0), moonDir: v(MOON), moonCol: v(new THREE.Color(.42, .60, 1.0)),
+  time: v(0), wind: v(0), tint: v(new THREE.Vector3(1, 1, 1)), flash: v(0), moonDir: v(MOON), moonCol: v(new THREE.Color(.42, .60, 1.0)),
   lampP: v(Array.from({ length: LAMPS }, () => new THREE.Vector3())), lampC: v(Array.from({ length: LAMPS }, () => new THREE.Vector3())),
 };
 

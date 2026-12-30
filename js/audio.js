@@ -16,6 +16,7 @@ export class Sound {
     else if (k === 'hit') { this.tone(t, .17, 170 * r, 46, .75 * v); this.noise(t, .07, 'bandpass', 2300 * r, 700, .55 * v, .7, 1); this.noise(t, .16, 'lowpass', 900, 120, .5 * v); }
     else if (k === 'blood') { this.noise(t + .015, .20, 'bandpass', 1500 * r, 420, .24 * v, 2.2); this.noise(t + .06, .22, 'highpass', 2600, 1700, .07 * v); }
     else if (k === 'block') { this.tone(t, .09, 330 * r, 120, .34, 'triangle'); this.noise(t, .06, 'bandpass', 1300, 600, .34, 1); }
+    else if (k === 'slow') { this.tone(t, 1.0, 190 * r, 46, .34 * v, 'sine', 1); this.tone(t, .8, 1480, 520, .035 * v, 'sine', 1); this.noise(t, .7, 'bandpass', 2400, 180, .22 * v); }
     else if (k === 'parry') { for (const f of [1250, 1874, 2790]) this.tone(t, .5, f * r, f * r * .995, .10, 'sine', 1); this.noise(t, .05, 'highpass', 3000, 2000, .3); }
     else if (k === 'step') { this.noise(t, .11, 'bandpass', 1100 * r, 480, .10 * v, 1); this.tone(t, .06, 95, 50, .12 * v); }
     else if (k === 'fall') { this.tone(t, .30, 105, 36, .8); this.noise(t, .34, 'lowpass', 1300, 180, .5, .7, 1); }
