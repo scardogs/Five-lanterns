@@ -27,10 +27,12 @@ export class Fighter {
   /** Lying down or out: cannot be hit */
   get helpless() { return ['fall', 'down', 'rise', 'ko'].includes(this.state); }
   get forward() { return V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
-  begin(state, anim, blend = .06) { this.from.set(this.cur); for (const j of [0, LAY.flip[0], LAY.flip[0] + 1]) this.from[j] = wrap(this.from[j]); this.state = state; this.anim = anim; this.t = 0; this.move = null; this.landed = false; this.blendDur = blend; this.blend = 0; if (state !== 'attack') this.combo = []; }
+  begin(state, anim, blend = .06) { this.from.set(this.cur); for (const j of [0, LAY.flip[0], LAY.flip[0] + 1]) this.from[j] = wrap(this.from[j]); this.state = state; this.anim = anim; this.t = 0; this.move = null; this.landed = this.iron = false; this.blendDur = blend; this.blend = 0; if (state !== 'attack') this.combo = []; }
   idle(blend = .14) { this.begin('idle', null, blend); }
   attack(name) { const m = MOVES[name]; this.settle(); if (this.tires && !m.special) { this.owe = clamp(m.multi ? 18 : 3 + m.dmg * .8, 6, 18); this.staWait = .5; } this.tempo = Math.random() < (this.o.feint || 0) ? .42 + Math.random() * .25 : 1; // some blows hang in the air before they come
     this.begin('attack', m, 0); this.move = m; this.moveName = name; this.combo = [...this.combo, name]; this.hitN = 0; this.hopped = false; if (this.up && m.vy) { this.hopped = true; this.vy = Math.max(this.vy, m.slam ? 2.6 : 1.7); this.airN++; } this.id = (this.id || 0) + 1; this.events.push({ k: m.special ? 'charge' : 'effort', heavy: m.heavy }); }
+  /** Stop taking it: a blow that light hits cannot interrupt */
+  surge(name) { this.attack(name); this.iron = true; this.bal = 0; this.run = 0; this.tempo = 1; this.events.push({ k: 'charge' }, { k: 'surge' }); }
   jump(x = 0, z = 0) { this.spend(12); const twice = this.up; this.begin('jump', twice ? REACT.somersault : REACT.jump, .05); this.up = true; this.vy = twice ? 4.4 : 5.0; this.jumps++; const f = this.forward; this.vel.copy(f).multiplyScalar(z * 3.8).addScaledVector(V(f.z, 0, -f.x), x * 3.2); this.events.push({ k: 'leap' }); }
   /** Flip out of a beating */
   escape() { const f = this.forward; this.jug = this.run = 0; this.slammed = false; this.begin('dodge', REACT.flipB, .05); this.push.copy(f).multiplyScalar(-5.4); this.up = true; this.vy = Math.max(2.8, 3.2 - this.y); this.inv = .42; this.events.push({ k: 'leap' }); }
@@ -50,11 +52,12 @@ export class Fighter {
       if (this.blockT < (this.o.parry || .20) && this.lastBlock > .32) { this.begin('parry', REACT.parry, .03); this.focus = Math.min(100, this.focus + 18); from.bal += 30; from.begin('hit', REACT.stagger, .06); from.t = .0; from.stun = .75; from.push.copy(d).multiplyScalar(-2.0); from.checkBalance(); return 'parry'; }
       this.spend(m.dmg * .7); this.hurt(m.dmg * .12 * (from.o.power || 1)); this.bal += m.bal * .75; this.balWait = 1.1; this.push.copy(d).multiplyScalar(m.push * .55); this.anim = REACT.guard; this.from.set(this.cur); this.t = 0; if (this.hp <= 0) this.ko(d, m); else this.checkBalance(); return 'block';
     }
-    const open = this.state === 'hit' && this.anim === REACT.stagger; this.run++; this.hurt(m.dmg * (from.o.power || 1) * (open ? 1.35 : 1) * Math.max(.4, 1 - .07 * this.jug) * Math.max(.5, 1 - .03 * this.run)); this.bal += m.bal; this.balWait = 1.4;
+    const open = this.state === 'hit' && this.anim === REACT.stagger; this.run++; this.hurt(m.dmg * (from.o.power || 1) * (open ? 1.35 : 1) * (this.iron && !m.special ? .3 : 1) * (from.iron ? 1.4 : 1) * Math.max(.4, 1 - .07 * this.jug) * Math.max(.5, 1 - .03 * this.run)); this.bal += m.bal; this.balWait = 1.4;
     const s = this.scale, k = m.push * .5; this.kick(-k * .35, (m.side || 0) * .5, m.aim === 'head' ? -k * .9 : k * .2, (m.side || 0) * 1.2);
     if (this.hp <= 0) { this.ko(d, m); return 'hit'; }
     if (this.o.armor && !flying && !m.special && !m.down && m.dmg < 9 && this.state === 'attack') return 'hit';
     if (this.o.armor && this.state === 'attack' && this.move.heavy && !m.special) return 'hit';
+    if (this.iron && this.state === 'attack' && !m.special) return 'hit'; // powering through
     this.push.copy(d).multiplyScalar(m.push / s);
     if (flying || m.launch && !(this.o.armor && !m.special && this.bal < 70)) { // up into the air, or kept there
       this.jug++; this.begin('air', REACT.fall, .04); this.up = true; this.slammed = !!m.slam; this.vy = m.slam ? -9 : m.launch ? Math.max(3.2, m.launch - this.y * 1.2) : m.down ? 3.0 : Math.max(1.2, (m.lift || 3.0) - this.jug * .10); this.push.copy(d).multiplyScalar(m.down && !m.slam ? m.push : Math.min(1.4, m.push * .4)); if (this.bal >= 100) this.bal = 0; return 'hit';
@@ -63,7 +66,7 @@ export class Fighter {
     this.begin('hit', REACT[m.side && m.aim === 'head' ? 'side' : m.aim] || REACT.chest, .03); this.stun = m.stun; this.checkBalance(); return 'hit';
   }
   hurt(d) { this.hp = Math.max(0, this.hp - d); this.lastHurt = this.clock; }
-  checkBalance() { if (this.bal >= 100 && this.hp > 0) { this.bal = 0; this.begin('hit', REACT.stagger, .06); this.stun = 1.35; this.events.push({ k: 'broken' }); } }
+  checkBalance() { if (this.iron && this.state === 'attack') return; if (this.bal >= 100 && this.hp > 0) { this.bal = 0; this.begin('hit', REACT.stagger, .06); this.stun = 1.35; this.events.push({ k: 'broken' }); } }
   ko(d, m) { this.begin('ko', REACT.fall, .03); this.push.copy(d).multiplyScalar(m.slam ? 1.5 : Math.max(4.2, m.push * 1.1)); this.up = true; this.slammed = !!m.slam; this.vy = m.slam ? -9 : m.launch ? m.launch : 2.4 + Math.min(1.6, m.dmg * .05); this.events.push({ k: 'ko' }); }
   kick(chP, chR, hdP, hdY) { this.lv[0] += chP * 3; this.lv[1] += chR * 3; this.lv[2] += hdP * 3; this.lv[3] += hdY * 3; }
 

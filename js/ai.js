@@ -4,11 +4,15 @@ const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a
 const threat = (o, dist) => o.state === 'attack' && o.t < o.move.hit[1] && dist < o.move.reach + (o.move.fly > 0 ? 2.8 : .9);
 const reachOf = m => m.reach + (m.fly > 0 ? Math.min(2.2, m.fly * .3) : m.stepAt ? 1.3 : .30);
 const rateOf = f => { const m = f.move, r = f.t < m.hit[0] - .05 ? f.o.wind || 1 : f.o.speed || 1; return (m.vy || m.multi ? Math.min(1.3, Math.max(.85, r)) : r) * (f.t < m.hit[0] - .05 ? f.tempo || 1 : 1); };
+const SURGE = [['shoulder'], ['sweep', 'elbow'], ['shoulder', 'cross'], ['hammer']];
 export class Brain {
   constructor(f) { this.f = f; this.reset(); }
-  reset() { this.wait = R(.9, 1.4); this.plan = []; this.side = P(.5) ? 1 : -1; this.turn = R(1, 2); this.guard = 0; this.seen = 0; this.near = 1.9; this.mem = {}; delete this.parryAt; delete this.slipAt; this.riposte = 0; }
+  reset() { this.wait = R(.9, 1.4); this.plan = []; this.side = P(.5) ? 1 : -1; this.turn = R(1, 2); this.guard = 0; this.seen = 0; this.near = 1.9; this.mem = {}; delete this.parryAt; delete this.slipAt; this.riposte = 0; this.press = 0; this.felt = -1; }
   update(dt, foe) {
     const f = this.f, o = f.o, inp = { x: 0, z: 0, block: false }, dist = f.pos.distanceTo(foe.pos), rest = () => R(...o.rest) * (f.hp < f.maxHp * .4 ? .65 : 1); this.wait -= dt; this.turn -= dt; this.guard -= dt; if (this.turn < 0) { this.turn = R(.8, 2.2); this.side = P(.25) ? 0 : -this.side || 1; this.near = R(1.55, 2.5); }
+    // Attacking without a pause builds pressure. Blocking, dodging or stepping back lets it go. Too much, and they walk through your blows.
+    if (foe.state === 'attack') { if (this.felt !== foe.id) { this.felt = foe.id; if (dist < 3 && !foe.move.special) this.press += foe.moveName === this.last ? 1.4 : 1; this.last = foe.moveName; } } else this.press = Math.max(0, this.press - dt * (foe.state === 'block' || foe.state === 'dodge' ? 5 : foe.state === 'idle' ? 2.2 : 1));
+    if (this.press >= o.nerve && foe.state === 'attack' && !foe.move.special && !foe.up && !f.up && dist < 2.2 && (f.state === 'idle' || f.state === 'block' || f.state === 'hit' && f.stun < .7)) { this.press = 0; this.guard = 0; delete this.slipAt; delete this.parryAt; const s = [...pick(SURGE)]; f.surge(s.shift()); this.plan = s; this.wait = rest(); return inp; }
     // being beaten: the better ones flip out of it
     if ((f.state === 'hit' || f.state === 'air') && f.run >= o.escape && !(foe.state === 'attack' && foe.move.special) && (f.state === 'hit' || f.vy < 0)) { f.escape(); this.plan = []; this.wait = R(.1, .5); return inp; }
     if (threat(foe, dist) && this.seen !== foe.id) {
