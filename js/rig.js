@@ -24,7 +24,13 @@ export class Rig {
     this.r = [J.pelvis, J.spine, J.chest, J.neck, J.head]; for (const s of [0, 1]) this.r.push(SHO[s], SHO[s], SHO[s].clone().addScaledVector(ARM[s], UA), SHO[s].clone().addScaledVector(ARM[s], UA), wristRest(s)); for (const s of [0, 1]) this.r.push(HIP[s], HIP[s], KNE[s], KNE[s], ANKLE[s]);
     this.bones = this.r.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
     this.skeleton = new THREE.Skeleton(this.bones, this.r.map(() => new THREE.Matrix4())); this.root = new THREE.Matrix4(); this.rootQ = new THREE.Quaternion(); this.scale = 1; this.tip = [V(), V(), V(), V()];
-    this.ground = [V(), V()];
+    this.ground = [V(), V()]; this.hold = null; this.wq = new THREE.Quaternion(); this.wq2 = new THREE.Quaternion(); // hold: { grip: [usual, nearest, furthest] } when both hands are on one shaft
+  }
+  /** Where the left hand takes the shaft: at its usual place, or slid along to where the arm can reach */
+  second(S, free, s) {
+    const [g, a, b] = this.hold.grip, d = V(0, 0, 1).applyQuaternion(this.wq), o = this.p[B.ha + 5].clone().addScaledVector(V().copy(ARM[1]).applyQuaternion(this.q[B.ha + 5]), .046 * s), L = (UA + FA + .05) * s; let best = null, bd = 9;
+    for (let k = 0; k <= 8; k++) { const u = k % 2 ? g + (b - g) * (k + 1) / 8 : g + (a - g) * k / 8, p = o.clone().addScaledVector(d, u * s), m = p.distanceTo(S); if (m < L) { best = p; bd = 0; break; } if (m < bd) { bd = m; best = p; } }
+    if (bd > L + .10 * s) return free; return best.addScaledVector(V().subVectors(best, S).normalize(), -.046 * s);
   }
   set(i, q, p) { this.q[i].copy(q); this.p[i].copy(p); }
   /** Where a point of the rest pose ends up when it is carried by bone i */
@@ -41,8 +47,9 @@ export class Rig {
     for (const i of [0, 1]) { const h = pp.clone().add(off(HIP[i], J.pelvis, pq)), dx = h.x - ank[i].x, dz = h.z - ank[i].z, m = Math.min(Math.hypot(dx, dz), L * .97), top = ank[i].y + Math.sqrt(L * L - m * m); if (h.y > top) pp.y -= (h.y - top) * (1 - P[i ? 'gR' : 'gL'][0]); }
     const sq = half(pq, cq), nq = half(cq, hq), sp = pp.clone().add(off(J.spine, J.pelvis, pq)), ch = sp.clone().add(off(J.chest, J.spine, sq)), nk = ch.clone().add(off(J.neck, J.chest, cq)), hd = nk.clone().add(off(J.head, J.neck, nq));
     this.set(0, pq, pp); this.set(1, sq, sp); this.set(2, cq, ch); this.set(3, nq, nk); this.set(4, hq, hd);
-    for (const i of [0, 1]) {
-      const c = i ? 'R' : 'L', k = 5 + i * 5, S = ch.clone().add(off(SHO[i], J.chest, cq)), T = w(P[c]), to = T.clone().sub(S), want = to.length(); S.addScaledVector(to, Math.min(.055 * s, Math.max(0, want - .30 * s) * .16) / Math.max(want, .01)); to.copy(T).sub(S);
+    if (this.hold) { this.wq.setFromEuler(eul.set(-P.wa[1], P.wa[0], P.wa[2], 'YXZ')).premultiply(R); this.wq2.setFromEuler(eul.set(-P.wb[1], P.wb[0], P.wb[2], 'YXZ')).premultiply(R); }
+    for (const i of [1, 0]) {
+      const c = i ? 'R' : 'L', k = 5 + i * 5, S = ch.clone().add(off(SHO[i], J.chest, cq)), T = !i && this.hold?.grip ? this.second(S, w(P.L), s) : w(P[c]), to = T.clone().sub(S), want = to.length(); S.addScaledVector(to, Math.min(.055 * s, Math.max(0, want - .30 * s) * .16) / Math.max(want, .01)); to.copy(T).sub(S);
       const a = UA * s, b = FA * s, D = clamp(to.length(), .12 * s, (a + b) * .992); to.normalize(); const pole = d(P['e' + c]); pole.addScaledVector(to, -pole.dot(to)).normalize(); const ca = (a * a + D * D - b * b) / (2 * a * D), E = S.clone().addScaledVector(to, a * ca).addScaledVector(pole, a * Math.sqrt(Math.max(0, 1 - ca * ca))), W = S.clone().addScaledVector(to, D);
       const uq = basis(V().subVectors(E, S), pole).multiply(restArm[i]), eq = basis(V().subVectors(W, E), pole).multiply(restArm[i]), [roll, flex, dev] = P['w' + c];
       const wq = eq.clone().multiply(new THREE.Quaternion().setFromAxisAngle(ARM[i], i ? -roll : roll)).multiply(new THREE.Quaternion().setFromAxisAngle(handX[i], flex)); if (dev) wq.multiply(new THREE.Quaternion().setFromAxisAngle(back, i ? -dev : dev));

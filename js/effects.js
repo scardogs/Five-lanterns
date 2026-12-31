@@ -26,14 +26,14 @@ export class BloodFloor {
 }
 
 const N = 5000;
-/** Flying drops: blood (kind 1), water (kind 0) and soft mist (kind 2 red, 3 white) */
+/** Flying drops: blood (kind 1), water (kind 0), soft mist (kind 2 red, 3 white) and hot sparks (kind 4) */
 export class Drops {
   constructor(scene, floor) {
     this.floor = floor; this.p = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.s = new Float32Array(N); this.k = new Uint8Array(N); this.life = new Float32Array(N); this.max = new Float32Array(N); this.next = 0; this.live = 0;
     const g = this.g = inst(N, [['ip', 3], ['iv', 3], ['ia', 4]]); for (const a of ['ip', 'iv', 'ia']) g.attributes[a].setUsage(THREE.DynamicDrawUsage);
     // blood is solid (it writes depth, so the lens keeps it sharp); water and mist are see-through
-    const make = solid => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: !solid, depthWrite: solid, side: THREE.DoubleSide, defines: { SOLID: solid ? 1 : 0 }, uniforms: { ...lit }, vertexShader: `attribute vec3 ip,iv;attribute vec4 ia;varying vec2 q;varying vec3 L;varying vec2 a;varying float asp;${LIT}void main(){q=position.xy;a=ia.yz;L=glow(ip);vec4 c=viewMatrix*vec4(ip,1.);float near=smoothstep(.5,1.6,-c.z);vec3 v=(viewMatrix*vec4(iv,0.)).xyz;float sp=length(v.xy);vec2 d=sp>.05?v.xy/sp:vec2(0.,1.);float st=ia.y>1.5?1.:1.+min(sp*.75,7.);asp=st;c.xy+=(d*q.y*st+vec2(-d.y,d.x)*q.x*(1.-.45*step(ia.y,1.5)*max(0.,q.y)))*ia.x*near;gl_Position=projectionMatrix*c;}`,
-      fragmentShader: `varying vec2 q;varying vec3 L;varying vec2 a;varying float asp;${NOISE}void main(){float r=length(q);if(r>1.)discard;float k=a.x;if((k>.5&&k<1.5)!=(SOLID==1))discard;if(k>1.5){float m=(1.-r);m*=m*(.4+n2(q*2.6+a.y*3.));vec3 c=k<2.5?vec3(.50,.012,.008):vec3(.8,.86,.95);gl_FragColor=vec4(c*(L*2.2+(k<2.5?.10:0.)),m*a.y*(k<2.5?.62:.16));return;}
+    const make = solid => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: !solid, depthWrite: solid, side: THREE.DoubleSide, defines: { SOLID: solid ? 1 : 0 }, uniforms: { ...lit }, vertexShader: `attribute vec3 ip,iv;attribute vec4 ia;varying vec2 q;varying vec3 L;varying vec2 a;varying float asp;${LIT}void main(){q=position.xy;a=ia.yz;L=glow(ip);vec4 c=viewMatrix*vec4(ip,1.);float near=smoothstep(.5,1.6,-c.z);vec3 v=(viewMatrix*vec4(iv,0.)).xyz;float sp=length(v.xy);vec2 d=sp>.05?v.xy/sp:vec2(0.,1.);float st=ia.y>1.5&&ia.y<3.5?1.:1.+min(sp*.75,7.);asp=st;c.xy+=(d*q.y*st+vec2(-d.y,d.x)*q.x*(1.-.45*step(ia.y,1.5)*max(0.,q.y)))*ia.x*near;gl_Position=projectionMatrix*c;}`,
+      fragmentShader: `varying vec2 q;varying vec3 L;varying vec2 a;varying float asp;${NOISE}void main(){float r=length(q);if(r>1.)discard;float k=a.x;if(k>3.5){if(SOLID==1)discard;gl_FragColor=vec4(mix(vec3(9.,2.2,.35),vec3(12.,8.,4.),a.y),(1.-r)*a.y);return;}if((k>.5&&k<1.5)!=(SOLID==1))discard;if(k>1.5){float m=(1.-r);m*=m*(.4+n2(q*2.6+a.y*3.));vec3 c=k<2.5?vec3(.50,.012,.008):vec3(.8,.86,.95);gl_FragColor=vec4(c*(L*2.2+(k<2.5?.10:0.)),m*a.y*(k<2.5?.62:.16));return;}
         float z=sqrt(1.-r*r);vec3 n=vec3(q.x,q.y/asp,z);float hi=pow(max(dot(normalize(n),normalize(vec3(.35,.55,.75))),0.),28.);if(k>.5){vec3 l=L*2.6+.10;vec3 c=vec3(.95,.012,.008)*l*(.35+.9*z)+l*hi*1.5;gl_FragColor=vec4(c,1.);}else{gl_FragColor=vec4(L*(.35+hi*3.+pow(r,4.)*.7),a.y*(.16+hi+.35*pow(r,3.)));}}` })); m.frustumCulled = false; m.renderOrder = 5; scene.add(m); }; make(true); make(false);
   }
   add(x, y, z, vx, vy, vz, size, kind, life = 2) { const i = this.next; this.next = (i + 1) % N; this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z; this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz; this.s[i] = size; this.k[i] = kind; this.life[i] = this.max[i] = life; }
@@ -42,9 +42,9 @@ export class Drops {
   clear() { this.life.fill(0); }
   update(dt) {
     const { p, v, s, k, life } = this, P = this.g.attributes.ip.array, Q = this.g.attributes.iv.array, A = this.g.attributes.ia.array; let n = 0;
-    for (let i = 0; i < N; i++) { if (life[i] <= 0) continue; life[i] -= dt; const j = i * 3, mist = k[i] > 1, drag = Math.exp(-(mist ? 3.2 : .7) * dt); v[j] *= drag; v[j + 1] = v[j + 1] * drag - (mist ? .5 : 9.8) * dt; v[j + 2] *= drag; p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt; if (mist) s[i] += dt * .5 * (1 + s[i]);
+    for (let i = 0; i < N; i++) { if (life[i] <= 0) continue; life[i] -= dt; const j = i * 3, mist = k[i] > 1 && k[i] < 4, drag = Math.exp(-(mist ? 3.2 : .7) * dt); v[j] *= drag; v[j + 1] = v[j + 1] * drag - (mist ? .5 : 9.8) * dt; v[j + 2] *= drag; p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt; if (mist) s[i] += dt * .5 * (1 + s[i]);
       if (p[j + 1] < .005 && !mist) { if (k[i] === 1) { const h = Math.hypot(v[j], v[j + 2]); this.floor.splat(p[j], p[j + 2], s[i] * (5 + Math.random() * 6), .9, v[j], v[j + 2], 1 + Math.min(1.8, h * .4)); } life[i] = 0; continue; }
-      P[n * 3] = p[j]; P[n * 3 + 1] = p[j + 1]; P[n * 3 + 2] = p[j + 2]; Q[n * 3] = v[j]; Q[n * 3 + 1] = v[j + 1]; Q[n * 3 + 2] = v[j + 2]; A[n * 4] = s[i]; A[n * 4 + 1] = k[i]; A[n * 4 + 2] = mist ? Math.max(0, life[i] / this.max[i]) : Math.min(1, life[i] * 4); n++; }
+      P[n * 3] = p[j]; P[n * 3 + 1] = p[j + 1]; P[n * 3 + 2] = p[j + 2]; Q[n * 3] = v[j]; Q[n * 3 + 1] = v[j + 1]; Q[n * 3 + 2] = v[j + 2]; A[n * 4] = s[i]; A[n * 4 + 1] = k[i]; A[n * 4 + 2] = k[i] > 1 ? Math.max(0, life[i] / this.max[i]) : Math.min(1, life[i] * 4); n++; }
     this.g.instanceCount = this.live = n; for (const a of ['ip', 'iv', 'ia']) { const b = this.g.attributes[a]; b.clearUpdateRanges(); b.addUpdateRange(0, n * b.itemSize); b.needsUpdate = true; }
   }
 }
@@ -81,6 +81,28 @@ export class Trails {
   update(dt, cam) {
     const P = this.g.attributes.position.array, C = this.g.attributes.c.array, d = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Vector3(), f = Math.exp(-dt * 9);
     this.t.forEach((t, k) => { for (let i = 0; i < TN; i++) { t.a[i] *= f; const o = (k * TN + i) * 2, j = Math.min(i, Math.max(0, t.n - 1)), p = t.p[j], a = i < t.n ? t.a[i] * (1 - i / TN) : 0; d.subVectors(t.p[Math.max(0, j - 1)], t.p[Math.min(j + 1, Math.max(0, t.n - 1))]); s.crossVectors(d, q.subVectors(cam.position, p)); if (s.lengthSq() < 1e-9) s.set(0, 1e-4, 0); s.setLength(.042 * (1 - i / TN * .75)); for (const e of [0, 1]) { const z = e ? 1 : -1; P[(o + e) * 3] = p.x + s.x * z; P[(o + e) * 3 + 1] = p.y + s.y * z; P[(o + e) * 3 + 2] = p.z + s.z * z; C.set([...t.col, a], (o + e) * 4); } } });
+    this.g.attributes.position.needsUpdate = this.g.attributes.c.needsUpdate = true;
+  }
+}
+/** Broad swept light behind a blade: strips between where the edge began and ended a moment ago */
+const SN = 44;
+export class Sweeps {
+  constructor(scene) {
+    this.t = Array.from({ length: 4 }, () => ({ b: Array.from({ length: SN }, () => new THREE.Vector3()), t: Array.from({ length: SN }, () => new THREE.Vector3()), a: new Float32Array(SN), n: 0, col: [1, 1, 1] })); const n = 4 * SN * 2, g = this.g = new THREE.BufferGeometry(), I = [], e = new Float32Array(n * 2);
+    for (let k = 0; k < 4; k++) for (let i = 0; i < SN; i++) { const a = (k * SN + i) * 2; if (i < SN - 1) I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); e.set([0, i / SN, 1, i / SN], a * 2); }
+    g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('c', new THREE.BufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('e', new THREE.BufferAttribute(e, 2));
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'attribute vec4 c;attribute vec2 e;varying vec4 vc;varying vec2 ve;void main(){vc=c;ve=e;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 vc;varying vec2 ve;void main(){float edge=pow(ve.x,3.)+.9*smoothstep(.90,1.,ve.x);gl_FragColor=vec4(vc.rgb*(.14+edge),vc.a*(.12+edge)*smoothstep(0.,.10,ve.x));}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
+    this.lb = new THREE.Vector3(); this.lt = new THREE.Vector3(); this.d0 = new THREE.Vector3(); this.d1 = new THREE.Vector3();
+  }
+  clear() { for (const t of this.t) t.n = 0; }
+  stop(k) { this.t[k].cut = true; }
+  add(s, b, t, a) { const x = s.b.pop(), y = s.t.pop(); x.copy(b); y.copy(t); s.b.unshift(x); s.t.unshift(y); s.a.copyWithin(1, 0); s.a[0] = a; s.n = Math.min(SN, s.n + 1); }
+  push(k, b, t, strength, col) {
+    const s = this.t[k]; s.col = col; if (s.cut || !s.n) { s.n = 0; s.cut = false; s.vb = null; this.add(s, b, t, strength); return; } const vb = b.clone().sub(s.b[0]), m0 = s.vb || vb; s.vb = vb; const pb = this.lb.copy(s.b[0]), pt = this.lt.copy(s.t[0]), l0 = pt.distanceTo(pb), l1 = t.distanceTo(b), u = this.d0.subVectors(pt, pb).normalize().clone(), v = this.d1.subVectors(t, b).normalize().clone(), n = Math.min(6, 1 + Math.floor(pt.distanceTo(t) / .09)), B0 = pb.clone(), x = new THREE.Vector3(), y = new THREE.Vector3(); for (let i = 1; i <= n; i++) { const e = i / n; const e2 = e * e, e3 = e2 * e; x.copy(B0).multiplyScalar(2 * e3 - 3 * e2 + 1).addScaledVector(b, 3 * e2 - 2 * e3).addScaledVector(m0, e3 - 2 * e2 + e).addScaledVector(vb, e3 - e2); y.lerpVectors(u, v, e).normalize().multiplyScalar(l0 + (l1 - l0) * e).add(x); this.add(s, x, y, strength); }
+  }
+  update(dt) {
+    const P = this.g.attributes.position.array, C = this.g.attributes.c.array, f = Math.exp(-dt * 11);
+    this.t.forEach((s, k) => { for (let i = 0; i < SN; i++) { s.a[i] *= f; const j = Math.min(i, Math.max(0, s.n - 1)), o = (k * SN + i) * 2, a = i < s.n ? s.a[i] * (1 - i / SN) : 0; s.b[j].toArray(P, o * 3); s.t[j].toArray(P, o * 3 + 3); C.set([...s.col, a], o * 4); C.set([...s.col, a], o * 4 + 4); } });
     this.g.attributes.position.needsUpdate = this.g.attributes.c.needsUpdate = true;
   }
 }
