@@ -41,15 +41,15 @@ export const LEVELS = [
   { name: 'The red moon', skin: [.34, .012, .010], lamp: [1, .10, .05], moon: [1.1, .22, .16], foes: [['Wen returned', 'You left me in the rain.'], ['Lan returned', 'I practised every night. Only for you.'], ['Tie Niu returned', 'Now I am the mountain.'], ['Shen returned', 'You will not even feel it.'], ['The Lantern King', 'Fifty lanterns. And I will blow out every one.']] },
 ];
 export const TOTAL = LEVELS.length * 5;
-/* Who comes armed. The five schools each have a favourite weapon; every tenth-level master and every boss brings one, and later bosses bring more. */
-const OWN = ['staff', 'fans', 'guandao', 'dart', 'sword'], ARMED = [[3], [0, 1, 3], [0, 1, 2], [1, 2, 3], [0, 1, 3], [0, 1, 2, 3], [0, 1, 2], [0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3]];
+/* The five schools each have a favourite weapon. Bosses choose their own, and later bosses bring more. On a climb without weapons nobody carries one. */
+const OWN = ['staff', 'fans', 'guandao', 'dart', 'sword'];
 const BOSS = [['sword'], ['staff'], ['guandao'], ['fans'], ['dart'], ['staff', 'sword'], ['guandao', 'dart'], ['sword', 'fans'], ['fans', 'guandao'], ['sword', 'staff', 'guandao']];
 const armedSet = (w, L) => [...ARMS[w].combos.slice(0, 4 + Math.ceil(L * .5)), ...(L > 5 ? [[ARMS[w].special]] : [])];
-/** The opponent for fight n (0..49), tuned to how deep you are */
-export function opponent(n) {
-  const L = n / 5 | 0, i = n % 5, b = FOES[i], v = LEVELS[L], d = n / (TOTAL - 1), boss = i === 4, arms = boss ? BOSS[L] : ARMED[L].includes(i) ? [OWN[i]] : null, more = b.more.slice(0, Math.floor(L * .62 + (boss && L ? 1 : 0)));
+/** The opponent for fight n (0..49), tuned to how deep you are. bare: a climb without weapons */
+export function opponent(n, bare = false) {
+  const L = n / 5 | 0, i = n % 5, b = FOES[i], v = LEVELS[L], d = n / (TOTAL - 1), boss = i === 4, arms = bare ? null : boss ? BOSS[L] : [OWN[i]], more = b.more.slice(0, Math.floor(L * .62 + (boss && L ? 1 : 0)));
   return { ...b, ...(i || !L ? {} : { guard: .32, parry: .06 }), body: i, name: v.foes[i][0], say: v.foes[i][1], glow: d, boss, arms, sets: arms?.map(w => armedSet(w, L)),
-    hp: (i || !L ? 1 : 1.18) * b.hp * lerp(1.05, 2.8, d) * (boss ? 1.12 : 1), power: (i || !L ? 1 : 1.32) * b.power * lerp(1.18, 2.80, d ** .88) * (arms ? L === 8 && boss ? .78 : L === 3 && boss ? .74 : .90 : 1), speed: (i || !L ? 1 : 1.07) * b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + L * .006 : 1),
+    hp: (i || !L ? 1 : 1.18) * b.hp * lerp(1.05, 2.8, d) * (boss ? 1.12 : 1), power: (i || !L ? 1 : 1.32) * b.power * lerp(1.18, 2.80, d ** .88) * (arms ? L === 8 && boss ? .78 : L === 3 && boss ? .74 : .90 : bare && boss ? lerp(1, .70, d) * (L === 6 ? .84 : 1) : 1), speed: (i || !L ? 1 : 1.07) * b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + L * .006 : 1),
     rest: [lerp(.62, .06, d ** .6), lerp(1.2, .36, d ** .6)].map(v => v * (n === 19 ? 1.9 : 1)), guardP: Math.min(.55, b.guard + d * .22), dodgeP: Math.min(.52, .10 + b.dodge * .8 + d * .32), parryP: Math.min(.32, b.parry + d * .18),
     wit: L ? lerp(.52, .98, d) : .28 + i * .03, nerve: L ? lerp(i ? 3.4 : 2.3, 2.0, d ** .6) + (n === 19 ? .7 : 0) : 5.2 - i * .15, feint: lerp(.04, .5, d), escape: Math.round(lerp(11, 5, d)), juggle: L < 2 ? 0 : 1 + (L / 3 | 0), kip: L > 2, quick: lerp(.85, .35, d), combos: arms ? armedSet(arms[0], L) : L > 5 ? [...b.combos.slice(1), ...more, ...more] : [...b.combos, ...more] };
 }

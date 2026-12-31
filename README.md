@@ -26,7 +26,12 @@ Each fighter has their own punches, kicks, launcher, air moves and moves from bl
 
 ## Weapons
 
-Press E to draw or put away your weapon, even in the middle of a combo.
+Pick **Weapons** or **No weapons** under the fighters before you start:
+
+- **Weapons:** you and every enemy carry one. You can still press E to put yours away or draw it again, even in the middle of a combo.
+- **No weapons:** nobody carries one, bosses included. Fists and feet only.
+
+Each choice has its own saved climb and its own best time.
 
 - **Weapon:** longer reach and more damage. A miss costs more stamina, and hits fill Focus about half as fast.
 - **Fists:** faster, and they fill Focus quickly. Blocking a weapon with bare hands hurts more.
@@ -35,12 +40,12 @@ Press E to draw or put away your weapon, even in the middle of a combo.
 - **Disarm:** a perfect block with bare hands knocks the enemy's weapon away for a few seconds.
 - **Rope dart:** strong from far away, weak up close. Its long throw pulls the enemy to you.
 
-Every boss carries a weapon, and later bosses change weapons during the fight.
+Later bosses change weapons during the fight.
 Beat a boss and the finish plays again in slow motion. Any key, tap or button skips it.
 
 ## Training room
 
-Open it from the title screen. You can pick the fighter, the weapon, how the partner behaves (stands still, blocks, attacks slowly or fights for real), the partner's level, and endless or normal stamina and Focus. It shows the damage of each hit and combo, and ticks off every move you land. Nothing there changes your saved climb.
+Open it from the title screen. You can pick the fighter, the weapon (or none, for both of you), how the partner behaves (stands still, blocks, attacks slowly or fights for real), the partner's level, and endless or normal stamina and Focus. It shows the damage of each hit and combo, and ticks off every move you land. Nothing there changes your saved climb.
 
 ## Controls
 
