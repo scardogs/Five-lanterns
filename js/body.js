@@ -1,7 +1,7 @@
 // Sculpts each stick fighter from distance functions, then binds the mesh to the skeleton.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mesh, smin, smax, cone, ell, ball } from './mesher.js';
+import { meshing, smin, smax, cone, ell, ball } from './mesher.js';
 import { noise, smooth, lerp } from './shared.js';
 import { SHO, HIP, UA, FA, ANK, B } from './rig.js';
 import { tailor } from './wear.js';
@@ -10,9 +10,10 @@ import { stickMat, clothMat, dentShadow, STAINS, DENTS } from './materials.js';
 const A = Math.SQRT1_2, SX = SHO[0].x, SY = SHO[0].y, HX = HIP[0].x, W = UA + FA;
 const armS = (ax, y) => (ax - SX) * A + (SY - y) * A;
 const arm = (ax, y, z, s0, s1, r0, r1) => cone(ax, y, z, SX + A * s0, SY - A * s0, -.01, SX + A * s1, SY - A * s1, -.01, r0, r1);
-/** Bone weights for a point of the rest pose */
+/** Bone weights for a point of the rest pose. The array is used again for the next point. */
+const WG = new Float32Array(B.count);
 function weights(x, y, z, leg = -1) {
-  const w = new Float32Array(B.count), r = x < 0 ? 1 : 0, ax = Math.abs(x), s = armS(ax, y), a = y > .8 ? smooth(-.035, .035, cone(ax, y, z, 0, .97, 0, 0, 1.60, 0, 0, 0) - arm(ax, y, z, 0, .7, 0, 0)) : 0;
+  const w = WG.fill(0), r = x < 0 ? 1 : 0, ax = Math.abs(x), s = armS(ax, y), a = y > .8 ? smooth(-.035, .035, cone(ax, y, z, 0, .97, 0, 0, 1.60, 0, 0, 0) - arm(ax, y, z, 0, .7, 0, 0)) : 0;
   if (a > 0) { const o = 5 + r * 5, c0 = smooth(-.05, .01, s), c1 = smooth(.01, .08, s), e0 = smooth(UA - .07, UA, s), e1 = smooth(UA, UA + .07, s), h = smooth(W - .02, W + .02, s); w[2] += a * (1 - c0); w[o] += a * c0 * (1 - c1); w[o + 1] += a * c1 * (1 - e0); w[o + 2] += a * e0 * (1 - e1); w[o + 3] += a * e1 * (1 - h); w[o + 4] += a * h; }
   const b = 1 - a, l = smooth(.98, .92, y), t = b * (1 - l), a0 = smooth(1.0, 1.14, y), a1 = smooth(1.14, 1.30, y), a2 = smooth(1.46, 1.52, y), a3 = smooth(1.52, 1.57, y);
   w[0] += t * (1 - a0); w[1] += t * a0 * (1 - a1); w[2] += t * a1 * (1 - a2); w[3] += t * a2 * (1 - a3); w[4] += t * a3;
@@ -20,15 +21,15 @@ function weights(x, y, z, leg = -1) {
   return w;
 }
 /** Drops triangles that lie under another layer, so nothing can poke through when the body bends */
-function hide(m, cover, eps = -.004) { const n = m.pos.length / 3, c = new Uint8Array(n); for (let i = 0; i < n; i++) c[i] = cover(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]) < eps ? 1 : 0; const I = []; for (let t = 0; t < m.idx.length; t += 3) if (!(c[m.idx[t]] && c[m.idx[t + 1]] && c[m.idx[t + 2]])) I.push(m.idx[t], m.idx[t + 1], m.idx[t + 2]); const map = new Int32Array(n).fill(-1), pos = [], nor = []; let k = 0; const idx = I.map(i => { if (map[i] < 0) { map[i] = k++; pos.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); nor.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); } return map[i]; }); return { pos, nor, idx }; }
+function* hide(m, cover, eps = -.004) { const n = m.pos.length / 3, c = new Uint8Array(n); for (let i = 0; i < n; i++) { if (!(i & 1023)) yield; c[i] = cover(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]) < eps ? 1 : 0; } const I = []; for (let t = 0; t < m.idx.length; t += 3) if (!(c[m.idx[t]] && c[m.idx[t + 1]] && c[m.idx[t + 2]])) I.push(m.idx[t], m.idx[t + 1], m.idx[t + 2]); const map = new Int32Array(n).fill(-1), pos = [], nor = []; let k = 0; const idx = I.map(i => { if (map[i] < 0) { map[i] = k++; pos.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]); nor.push(m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]); } return map[i]; }); return { pos, nor, idx }; }
 const flip = m => ({ pos: m.pos.map((v, i) => i % 3 ? v : -v), nor: m.nor.map((v, i) => i % 3 ? v : -v), idx: m.idx.slice() });
 const plain = (color, k) => (x, y, z, o) => { o.c = typeof color === 'function' ? color(x, y, z) : color; o.t = o.m = o.c; o.e = 4; o.p = 0; o.s = .3; o.k = k; o.u = x; o.v = y; };
-function toGeo(m, color, bone = -1, kind = 0, at2 = null, leg = -1) {
+function* toGeo(m, color, bone = -1, kind = 0, at2 = null, leg = -1) {
   const n = m.pos.length / 3, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), co = new Float32Array(n * 3), P = new Float32Array(m.pos), N = m.nor, I = m.idx;
-  for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (!at2) co.set(color, i * 3); if (bone >= 0) { si[i * 4] = bone; sw[i * 4] = 1; continue; } const w = weights(x, y, z, leg), o = [...w.keys()].filter(k => w[k] > .002).sort((a, b) => w[b] - w[a]).slice(0, 4); let t = 0; for (const k of o) t += w[k]; o.forEach((k, j) => { si[i * 4 + j] = k; sw[i * 4 + j] = w[k] / t; }); }
+  for (let i = 0; i < n; i++) { if (!(i & 1023)) yield; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (!at2) co.set(color, i * 3); if (bone >= 0) { si[i * 4] = bone; sw[i * 4] = 1; continue; } const w = weights(x, y, z, leg); let t = 0; for (let j = 0; j < 4; j++) { let k = -1, m = .002; for (let q = 0; q < B.count; q++) if (w[q] > m) { m = w[q]; k = q; } if (k < 0) break; si[i * 4 + j] = k; sw[i * 4 + j] = m; t += m; w[k] = 0; } for (let j = 0; j < 4; j++) sw[i * 4 + j] /= t; }
   // keep every triangle facing outwards
-  for (let t = 0; t < I.length; t += 3) { const [a, b, d] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2]; if ((uy * vz - uz * vy) * (N[a] + N[b] + N[d]) + (uz * vx - ux * vz) * (N[a + 1] + N[b + 1] + N[d + 1]) + (ux * vy - uy * vx) * (N[a + 2] + N[b + 2] + N[d + 2]) < 0) { const q = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = q; } }
-  const g = new THREE.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); at('position', P, 3); at('normal', new Float32Array(N), 3); at('color', co, 3); at('rp', P.slice(), 3); if (at2) { const c2 = new Float32Array(n * 3), c3 = new Float32Array(n * 3), wk = new Float32Array(n * 4), uv = new Float32Array(n * 2), out = {}; for (let i = 0; i < n; i++) { at2(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], out, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); co.set(out.c, i * 3); c2.set(out.t, i * 3); c3.set(out.m, i * 3); wk[i * 4] = Math.min(out.e, 4); wk[i * 4 + 1] = out.p; wk[i * 4 + 2] = out.s; wk[i * 4 + 3] = out.k; uv[i * 2] = out.u; uv[i * 2 + 1] = out.v; } at('c2', c2, 3); at('c3', c3, 3); at('wk', wk, 4); at('guv', uv, 2); } at('skinIndex', si, 4); at('skinWeight', sw, 4); g.setIndex(I); return g;
+  for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2]; if ((uy * vz - uz * vy) * (N[a] + N[b] + N[d]) + (uz * vx - ux * vz) * (N[a + 1] + N[b + 1] + N[d + 1]) + (ux * vy - uy * vx) * (N[a + 2] + N[b + 2] + N[d + 2]) < 0) { const q = I[t + 1]; I[t + 1] = I[t + 2]; I[t + 2] = q; } }
+  const g = new THREE.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new THREE.BufferAttribute(a, s)); at('position', P, 3); at('normal', new Float32Array(N), 3); at('color', co, 3); at('rp', P.slice(), 3); if (at2) { const c2 = new Float32Array(n * 3), c3 = new Float32Array(n * 3), wk = new Float32Array(n * 4), uv = new Float32Array(n * 2), out = {}; for (let i = 0; i < n; i++) { if (!(i & 1023)) yield; at2(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], out, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); co.set(out.c, i * 3); c2.set(out.t, i * 3); c3.set(out.m, i * 3); wk[i * 4] = Math.min(out.e, 4); wk[i * 4 + 1] = out.p; wk[i * 4 + 2] = out.s; wk[i * 4 + 3] = out.k; uv[i * 2] = out.u; uv[i * 2 + 1] = out.v; } at('c2', c2, 3); at('c3', c3, 3); at('wk', wk, 4); at('guv', uv, 2); } at('skinIndex', si, 4); at('skinWeight', sw, 4); g.setIndex(I); return g;
 }
 const stick = o => { const g = o.girth || 1, H = o.fist || 1; return (x, y, z) => {
   const ax = Math.abs(x); let d = cone(ax, y, z, 0, .95, 0, 0, 1.36, -.008, .040 * g, .050 * g); d = smin(d, cone(ax, y, z, 0, 1.36, -.008, 0, 1.60, -.004, .050 * g, .032 * g), .03);
@@ -41,24 +42,34 @@ const stick = o => { const g = o.girth || 1, H = o.fist || 1; return (x, y, z) =
 
 /** Builds one fighter: body, sash and whatever marks them out (hat, bun, beads). */
 export function buildBody(o, rig) {
-  const sk = [], cl = [], g = o.girth || 1, S = o.skin, sash = o.sash, stains = Array.from({ length: STAINS }, () => new THREE.Vector4(0, 0, 0, 0)); let next = 0;
+  const g = o.girth || 1, S = o.skin, sash = o.sash, stains = Array.from({ length: STAINS }, () => new THREE.Vector4(0, 0, 0, 0)); let next = 0;
   const V4 = n => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0)), dents = { p: V4(DENTS), d: V4(DENTS), r: V4(DENTS), head: new THREE.Vector4(0, 0, 1, 0), body: new THREE.Vector4(), limb: V4(4), on: { value: 0 } }, shade = dentShadow(dents);
   const look = { dye: { value: new THREE.Vector4(0, 0, 0, 0) }, dyeT: { value: new THREE.Vector3() }, pat: { value: 0 }, skin: { value: new THREE.Vector3(...S) } };
-  const T = tailor(o), layers = T.parts, under = layers.filter(p => !p.bone), cover = from => (x, y, z) => { let d = 1; for (let i = from; i < under.length; i++) { const v = under[i].solid(x, y, z); if (v < d) { d = v; if (d < -.02) break; } } return d; };
-  sk.push(toGeo(hide(mesh(stick(o), [-.62, -.01, -.17], [.62, 1.83, .20], .0095), cover(0), -.010), S));
-  for (const p of layers) { let m = mesh(p.f, p.lo, p.hi, p.h); const i = under.indexOf(p); if (i >= 0 && i < under.length - 1) m = hide(m, cover(i + 1), -.009); cl.push(toGeo(m, 0, p.bone ?? -1, 0, p.at, p.leg ? 0 : -1)); if (p.mirror) cl.push(toGeo(flip(m), 0, p.bone ?? -1, 0, (x, y, z, o2) => p.at(-x, y, z, o2), p.leg ? 1 : -1)); }
-  const head = (f, lo, hi, c, k = 0, h = .0065) => cl.push(toGeo(mesh(f, lo, hi, h), 0, B.head, 0, plain(c, k))), hc = o.hairCol || [.015, .013, .012];
-  if (o.band) head((x, y, z) => { const d = smax(ell(x, y, z, 0, 1.668, 0, .130, .140, .134), Math.abs(y - 1.70 - z * .10) - .022, .008); return smin(smax(d, -ell(x, y, z, 0, 1.668, 0, .118, .128, .122), .004), ell(x, y, z, 0, 1.695, -.134, .024, .020, .016), .008); }, [-.15, 1.64, -.17], [.15, 1.76, .15], o.sash);
-  if (o.hat) head((x, y, z) => { const r = Math.hypot(x, z), d = Math.abs(y - (1.868 - r * .52 + .0035 * Math.sin(r * 260) + .003 * Math.sin(Math.atan2(x, z) * 26))) * .88 - .0065; return smax(d, r - .30, .01); }, [-.33, 1.68, -.33], [.33, 1.90, .33], [.30, .20, .085], 1, .0085);
-  if (o.knot) head((x, y, z) => smin(ell(x, y, z, 0, 1.838, -.035, .040, .036, .040), ell(x, y, z, 0, 1.80, -.02, .062, .016, .062), .014) + .004 * (noise(Math.atan2(x, z + .03) * 9, y * 14, 2) - .5), [-.08, 1.77, -.10], [.08, 1.89, .06], hc, 1);
-  if (o.buns) head((x, y, z) => smin(ell(x, y, z, 0, 1.775, -.105, .056, .054, .052), ell(x, y, z, 0, 1.745, -.075, .075, .05, .06), .012) + .004 * (noise(x * 60, y * 90, z * 60) - .5), [-.1, 1.66, -.18], [.1, 1.85, .0], hc, 1);
-  if (o.beads) { const p = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * Math.PI * 2, c = Math.cos(a), y = 1.485 - .150 * Math.max(0, c) + .004 * Math.abs(Math.sin(a)), rr = T.ring(a, y, .026) + (y > 1.40 ? .004 : 0); return [Math.sin(a) * Math.min(rr, .13), y, c * Math.min(rr, .19)]; }); cl.push(toGeo(mesh((x, y, z) => { let d = 1; for (const q of p) d = Math.min(d, ball(x, y, z, ...q, .0175)); return d; }, [-.17, 1.30, -.17], [.17, 1.53, .23], .0058), 0, B.chest, 0, plain([.20, .09, .02], 1))); }
-  if (o.scarf) cl.push(toGeo(mesh((x, y, z) => { const r = Math.hypot(x, z * 1.05) - .072 * g ** .5, q = y - 1.522 + z * .12; return Math.hypot(Math.max(0, r), Math.max(0, Math.abs(q) - .014)) - .017 + .004 * Math.sin(y * 170 + noise(x * 14, y * 6, z * 14) * 8); }, [-.13, 1.46, -.13], [.13, 1.59, .13], .0065), 0, B.neck, 0, (x, y, z, o2) => { plain(sash, 0)(x, y, z, o2); o2.s = .7; o2.u = Math.atan2(x, z) * .07; }));
+  const T = tailor(o);
+  /** Sculpts the body and clothes a piece at a time. k: how much coarser than full detail (1). Thin things keep more of theirs. */
+  function* sculpt(k) {
+  const sk = [], cl = [], T = tailor(o, k > 1), kT = Math.min(k, 1.35), layers = T.parts, under = layers.filter(p => !p.bone), cover = from => (x, y, z) => { let d = 1; for (let i = from; i < under.length; i++) { const v = under[i].solid(x, y, z); if (v < d) { d = v; if (d < -.02) break; } } return d; };
+  sk.push(yield* toGeo(yield* hide(yield* meshing(stick(o), [-.62, -.01, -.17], [.62, 1.83, .20], .0095 * Math.min(k, 1.7)), cover(0), -.010), S));
+  for (const p of layers) { let m = yield* meshing(p.f, p.lo, p.hi, p.h * (p.solid(0, 9, 0) === 1 ? kT : k)); const i = under.indexOf(p); if (i >= 0 && i < under.length - 1) m = yield* hide(m, cover(i + 1), -.009); cl.push(yield* toGeo(m, 0, p.bone ?? -1, 0, p.at, p.leg ? 0 : -1)); if (p.mirror) cl.push(yield* toGeo(flip(m), 0, p.bone ?? -1, 0, (x, y, z, o2) => p.at(-x, y, z, o2), p.leg ? 1 : -1)); }
+  const head = function* (f, lo, hi, c, q = 0, h = .0065) { cl.push(yield* toGeo(yield* meshing(f, lo, hi, h * kT), 0, B.head, 0, plain(c, q))); }, hc = o.hairCol || [.015, .013, .012];
+  if (o.band) yield* head((x, y, z) => { const d = smax(ell(x, y, z, 0, 1.668, 0, .130, .140, .134), Math.abs(y - 1.70 - z * .10) - .022, .008); return smin(smax(d, -ell(x, y, z, 0, 1.668, 0, .118, .128, .122), .004), ell(x, y, z, 0, 1.695, -.134, .024, .020, .016), .008); }, [-.15, 1.64, -.17], [.15, 1.76, .15], o.sash);
+  if (o.hat) yield* head((x, y, z) => { const r = Math.hypot(x, z), d = Math.abs(y - (1.868 - r * .52 + .0035 * Math.sin(r * 260) + .003 * Math.sin(Math.atan2(x, z) * 26))) * .88 - .0065; return smax(d, r - .30, .01); }, [-.33, 1.68, -.33], [.33, 1.90, .33], [.30, .20, .085], 1, .0085);
+  if (o.knot) yield* head((x, y, z) => smin(ell(x, y, z, 0, 1.838, -.035, .040, .036, .040), ell(x, y, z, 0, 1.80, -.02, .062, .016, .062), .014) + .004 * (noise(Math.atan2(x, z + .03) * 9, y * 14, 2) - .5), [-.08, 1.77, -.10], [.08, 1.89, .06], hc, 1);
+  if (o.buns) yield* head((x, y, z) => smin(ell(x, y, z, 0, 1.775, -.105, .056, .054, .052), ell(x, y, z, 0, 1.745, -.075, .075, .05, .06), .012) + .004 * (noise(x * 60, y * 90, z * 60) - .5), [-.1, 1.66, -.18], [.1, 1.85, .0], hc, 1);
+  if (o.beads) { const p = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * Math.PI * 2, c = Math.cos(a), y = 1.485 - .150 * Math.max(0, c) + .004 * Math.abs(Math.sin(a)), rr = T.ring(a, y, .026) + (y > 1.40 ? .004 : 0); return [Math.sin(a) * Math.min(rr, .13), y, c * Math.min(rr, .19)]; }); cl.push(yield* toGeo(yield* meshing((x, y, z) => { let d = 1; for (const q of p) d = Math.min(d, ball(x, y, z, ...q, .0175)); return d; }, [-.17, 1.30, -.17], [.17, 1.53, .23], .0058 * kT), 0, B.chest, 0, plain([.20, .09, .02], 1))); }
+  if (o.scarf) cl.push(yield* toGeo(yield* meshing((x, y, z) => { const r = Math.hypot(x, z * 1.05) - .072 * g ** .5, q = y - 1.522 + z * .12; return Math.hypot(Math.max(0, r), Math.max(0, Math.abs(q) - .014)) - .017 + .004 * Math.sin(y * 170 + noise(x * 14, y * 6, z * 14) * 8); }, [-.13, 1.46, -.13], [.13, 1.59, .13], .0065 * kT), 0, B.neck, 0, (x, y, z, o2) => { plain(sash, 0)(x, y, z, o2); o2.s = .7; o2.u = Math.atan2(x, z) * .07; })); yield;
+  const gs = [sk[0], cl.length > 1 ? mergeGeometries(cl) : cl[0]]; for (const g of gs) { g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); } made[k] = gs; }
+  const made = {}; let job = null, jobK = 0;
   const skinM = stickMat(stains, dents), wearM = clothMat(look, THREE.FrontSide, dents, stains), hangM = clothMat(look, THREE.DoubleSide, null, stains);
-  const group = new THREE.Group(), I = new THREE.Matrix4(), skinned = [], add = (gs, mat) => { const m = new THREE.SkinnedMesh(gs.length > 1 ? mergeGeometries(gs) : gs[0], mat); m.bind(rig.skeleton, I); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.customDepthMaterial = shade; group.add(m); skinned.push(m); };
-  add(sk, skinM); add(cl, wearM);
+  const group = new THREE.Group(), I = new THREE.Matrix4(), skinned = [], add = mat => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat); m.bind(rig.skeleton, I); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.customDepthMaterial = shade; group.add(m); skinned.push(m); };
+  add(skinM); add(wearM);
+  const wear = k => { const g = made[k]; skinned.forEach((m, i) => { if (m.geometry !== g[i]) m.geometry = g[i]; }); };
+  /** Work on detail k for up to ms milliseconds. True when it is ready, and then it is worn. */
+  const grow = (k, ms = 1e9) => { if (!made[k]) { if (!job || jobK !== k) { job = sculpt(k); jobK = k; } const t0 = performance.now(); while (!job.next().done) if (performance.now() - t0 > ms) return false; job = null; } wear(k); return true; };
+  /** Give back the memory of details no longer worn */
+  const trim = k => { for (const q in made) if (+q !== k && made[k]) { made[q].forEach(g => g.dispose()); delete made[q]; } };
   const D = makeDamage(dents, T);
-  return { group, skinned, stains, dents, tailor: T, hangM, look, ...D,
+  return { group, skinned, grow, trim, made, stains, dents, tailor: T, hangM, look, ...D,
     /** Dress an enemy in the colours of their level */
     dye(level) { const d = DYES[level]; if (!d) { look.dye.value.w = 0; look.pat.value = 0; return; } look.dye.value.set(...d.c, d.a ?? .88); look.dyeT.value.set(...d.t); look.pat.value = d.p; },
     settle(dt) { D.settle(dt); for (const m of [wearM, hangM]) { m.emissive.copy(skinM.emissive); m.emissiveIntensity = skinM.emissiveIntensity * .55; } look.skin.value.set(S[0] * skinM.color.r, S[1] * skinM.color.g, S[2] * skinM.color.b); },

@@ -86,7 +86,7 @@ export class Replay {
       { shot: 'low', from: a, to: mid, sec: Math.max(1.4, (mid - a) * 1.75) }, { shot: 'orbit', from: mid, to: .20, sec: 3.6, freeze: .42, card: 1 },
       { shot: 'over', from: Math.max(far, -.62), to: .16, sec: 3.0, freeze: .62 }, { shot: 'wide', from: .16, to: Math.max(.3, end), sec: 1.4 + Math.max(.3, end) * 1.9, bolt: .22 }]
       : [{ shot: 'low', from: a, to: mid, sec: Math.max(1.1, (mid - a) * 1.45) }, { shot: 'orbit', from: mid, to: .18, sec: 2.7, freeze: .42, card: 1 }, { shot: 'wide', from: .18, to: Math.max(.3, end), sec: .8 + Math.max(.3, end) * 1.5, bolt: .16 }];
-    const e = this.el; e.querySelector('b').textContent = this.ko.name; e.querySelector('p').textContent = last ? `${this.ko.hero} defeats ${this.ko.foe}. The temple is won.` : `${this.ko.hero} defeats ${this.ko.foe}`; e.classList.remove('card'); document.body.dataset.replay = ''; e.querySelector('small').textContent = document.body.classList.contains('touch') ? 'Tap to skip' : 'Press any key to skip'; const pad = navigator.getGamepads?.()[0]; this.wasPad = pad ? pad.buttons.map(b => b.pressed) : [];
+    const e = this.el; e.querySelector('b').textContent = this.ko.name; e.querySelector('p').textContent = last ? `${this.ko.hero} defeats ${this.ko.foe}. The tower is won.` : `${this.ko.hero} defeats ${this.ko.foe}`; e.classList.remove('card'); document.body.dataset.replay = ''; e.querySelector('small').textContent = document.body.classList.contains('touch') ? 'Tap to skip' : 'Press any key to skip'; const pad = navigator.getGamepads?.()[0]; this.wasPad = pad ? pad.buttons.map(b => b.pressed) : [];
     this.sound.play('swell'); this.cut(0);
   }
   /** Go to shot i, winding back (or on) to where it starts */

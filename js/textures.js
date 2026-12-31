@@ -1,5 +1,6 @@
 // Every surface is generated on the GPU at load: colour + height first, then normal, roughness and cavity shade from it.
 import * as THREE from 'three';
+import { U, rng } from './shared.js';
 const TILE = /* glsl */`
 precision highp float;varying vec2 vUv;uniform int kind;uniform float px;uniform sampler2D src;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -28,13 +29,17 @@ const NORMAL = TILE + /* glsl */`
 void main(){float e=1./px,dx=0.,dy=0.;for(int i=1;i<=2;i++){float o=e*float(i);dx+=(texture2D(src,vUv-vec2(o,0)).a-texture2D(src,vUv+vec2(o,0)).a)/float(i);dy+=(texture2D(src,vUv-vec2(0,o)).a-texture2D(src,vUv+vec2(0,o)).a)/float(i);}
  float h=texture2D(src,vUv).a,k=kind==0?9.:kind==1?5.:kind==2?6.:12.;vec3 n=normalize(vec3(dx*k,dy*k,1.));float low=textureLod(src,vUv,5.).a;float cav=clamp(1.+(h-low)*2.,.22,1.);
  float r=kind==0?mix(.95,.55,h):kind==1?.62:kind==2?.88:.95;gl_FragColor=vec4(n.xy*.5+.5,r,cav);}`;
-export function bakeTextures(renderer) {
+/** 256 x 256 random numbers. Read with smooth steps it is the same value noise the shaders otherwise work out (see NOISE in shared.js). */
+function noisePicture() { const n = 256, r = rng(77), a = new Uint8Array(n * n), d = new Uint8Array(n * n * 4); for (let i = 0; i < a.length; i++) a[i] = r() * 256; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4; d[o] = a[y * n + x]; d[o + 1] = a[(y + 17 & 255) * n + (x + 37 & 255)]; d[o + 2] = d[o]; d[o + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+/** size: 1 full, less for lighter settings */
+export function bakeTextures(renderer, size = 1) {
+  U.tNoise.value ||= noisePicture();
   const cam = new THREE.Camera(), scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; scene.add(quad);
   const mk = f => new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: f, uniforms: { kind: { value: 0 }, px: { value: 1024 }, src: { value: null } }, depthTest: false, depthWrite: false });
   const ma = mk(ALBEDO), mn = mk(NORMAL), out = {};
-  [['slab', 2048], ['wood', 1024], ['stone', 1024], ['bark', 512]].forEach(([name, s], kind) => {
-    const rt = type => new THREE.WebGLRenderTarget(s, s, { type, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(renderer.capabilities.getMaxAnisotropy(), 8) }), A = rt(THREE.HalfFloatType), N = rt(THREE.UnsignedByteType);
+  [['slab', 2048], ['wood', 1024], ['stone', 1024], ['bark', 512]].forEach(([name, S], kind) => { const s = Math.max(256, S * size);
+    const rt = type => new THREE.WebGLRenderTarget(s, s, { type, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(renderer.capabilities.getMaxAnisotropy(), size < 1 ? 3 : 8) }), A = rt(THREE.HalfFloatType), N = rt(THREE.UnsignedByteType);
     ma.uniforms.kind.value = mn.uniforms.kind.value = kind; mn.uniforms.px.value = s; mn.uniforms.src.value = A.texture; quad.material = ma; renderer.setRenderTarget(A); renderer.render(scene, cam); quad.material = mn; renderer.setRenderTarget(N); renderer.render(scene, cam); out[name] = { a: A.texture, n: N.texture };
   });
-  renderer.setRenderTarget(null); return out;
+  renderer.setRenderTarget(null); quad.geometry.dispose(); ma.dispose(); mn.dispose(); return out;
 }

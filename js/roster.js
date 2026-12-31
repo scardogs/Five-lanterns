@@ -1,5 +1,7 @@
-// Who you can play, who you fight, and how the ten levels climb.
+// Who you can play, who you fight, and how the hundred levels climb.
 import { ARMS } from './styles.js';
+import { LEVELS } from './levels.js';
+import { WAKE } from './powers.js';
 const ink = [.016, .015, .017], lerp = (a, b, t) => a + (b - a) * t;
 /* Your five. hp, power, speed, walk as they sound. special: focus art. jumps: leaps before landing. airMax: air moves in a row. */
 export const HEROES = [
@@ -27,31 +29,22 @@ export const FOES = [
   { skin: [.30, .20, .055], sash: [.70, .68, .62], hairCol: [.72, .71, .68], knot: true, beard: .36, tails: .62, scarf: .5, wear: 'master', stance: 'master', hp: 150, power: .82, speed: 1.08, wind: .86, walk: 1.05, guard: .34, dodge: .20, parry: .14,
     style: 'kai', combos: [['lf1', 'lf2', 'lf3'], ['lk1', 'lk2'], ['flykick'], ['lkg', 'lfg'], ['lk3'], ['lf1', 'lf2', 'lf3', 'lf4']], more: [['lk4', 'tornado', 'lfa', 'axe'], ['dragon'], ['typhoon'], ['phoenix']] },
 ];
-/* name, the colour of the bodies, lantern light, moonlight, then five fighters: [name, what they say] */
-export const LEVELS = [
-  { name: 'The outer gate', skin: null, lamp: [1, .43, .13], moon: [.42, .60, 1], foes: [['Wen', 'The gate does not open for the timid.'], ['Lan', 'Watch my feet. You will still be late.'], ['Tie Niu', 'I have broken mountains. You are smaller.'], ['Shen', 'By the time you see it, it is over.'], ['Bai', 'Four lanterns burn. Come and light the last.']] },
-  { name: 'Bamboo court', skin: [.05, .16, .05], lamp: [.62, 1, .22], moon: [.45, .75, .72], foes: [['Zhu', 'Bamboo bends. Then it snaps back.'], ['Qing', 'The wind carries me. What carries you?'], ['Old Root', 'You cannot push what does not move.'], ['Ivy', 'I am already behind you.'], ['Master Lu', 'The forest has watched you fight. It is not impressed.']] },
-  { name: 'Hall of iron', skin: [.13, .14, .16], lamp: [1, .60, .30], moon: [.60, .68, .82], foes: [['Anvil', 'Hit me. Go on. I will wait.'], ['Needle', 'Small holes let out all the blood.'], ['Ironside', 'My bones were forged. Yours only grew.'], ['Wire', 'One pull and you come apart.'], ['Smith Guo', 'I have ruined better steel than you.']] },
-  { name: 'Lotus pond', skin: [.34, .07, .17], lamp: [1, .28, .50], moon: [.62, .52, 1], foes: [['Petal', 'So pretty. So sharp.'], ['Heron', 'I only strike once. I never need more.'], ['Mud King', 'Everyone sinks in the end.'], ['Leech', 'You look delicious.'], ['Lady Lian', 'Bleed quietly. The flowers are asleep.']] },
-  { name: 'Storm terrace', skin: [.05, .10, .24], lamp: [.30, .62, 1], moon: [.40, .62, 1.15], foes: [['Spark', 'Too slow. Too slow. Too slow.'], ['Gale', 'You will not touch the ground again.'], ['Thunder', 'Count the seconds. I am close.'], ['Eel', 'One touch and your heart stops.'], ['Lei Gong', 'The sky fights for me.']] },
-  { name: 'Court of ashes', skin: [.10, .09, .085], lamp: [1, .26, .06], moon: [.72, .55, .50], foes: [['Cinder', 'I remember burning. Do you want to?'], ['Smoke', 'Hit me if you can find me.'], ['Kiln', 'Come closer. It is warm.'], ['Soot', 'Nobody sees me twice.'], ['Abbot Hui', 'This temple has burned nine times. I lit it.']] },
-  { name: 'Bone garden', skin: [.44, .41, .33], lamp: [.55, 1, .75], moon: [.55, .85, .80], foes: [['Rib', 'I collect these. Yours are nice.'], ['Magpie', 'Shiny. Mine.'], ['Tombstone', 'I have your name already.'], ['Marrow', 'Everything breaks. I know where.'], ['The Digger', 'Your bed is ready.']] },
-  { name: 'Jade throne', skin: [.03, .30, .17], lamp: [.20, 1, .62], moon: [.40, .85, .75], foes: [['Left Hand', 'The throne sends its regards.'], ['Silk', 'Kneel. It hurts less.'], ['The Wall', 'Nobody has passed. Ever.'], ['Whisper', 'You were dead when you walked in.'], ['The Regent', 'I have killed kings. You are a guest.']] },
-  { name: 'Night of knives', skin: [.012, .010, .016], lamp: [.66, .30, 1], moon: [.50, .40, .95], foes: [['Third Shadow', 'Do not blink.'], ['Moth', 'I love the light. I put it out.'], ['Eclipse', 'Say goodbye to the moon.'], ['Second Shadow', 'He was only the third.'], ['First Shadow', 'I am what your own shadow fears.']] },
-  { name: 'The red moon', skin: [.34, .012, .010], lamp: [1, .10, .05], moon: [1.1, .22, .16], foes: [['Wen returned', 'You left me in the rain.'], ['Lan returned', 'I practised every night. Only for you.'], ['Tie Niu returned', 'Now I am the mountain.'], ['Shen returned', 'You will not even feel it.'], ['The Lantern King', 'Fifty lanterns. And I will blow out every one.']] },
-];
+export { LEVELS };
+const HARD = { hp: 1.6, power: 1.5 }; export { HARD }; // how far enemies outgrow you by level 100, to be answered with upgrades
 export const TOTAL = LEVELS.length * 5;
 /* The five schools each have a favourite weapon. Bosses choose their own, and later bosses bring more. On a climb without weapons nobody carries one. */
 const OWN = ['staff', 'fans', 'guandao', 'dart', 'sword'];
 const BOSS = [['sword'], ['staff'], ['guandao'], ['fans'], ['dart'], ['staff', 'sword'], ['guandao', 'dart'], ['sword', 'fans'], ['fans', 'guandao'], ['sword', 'staff', 'guandao']];
-const armedSet = (w, L) => [...ARMS[w].combos.slice(0, 4 + Math.ceil(L * .5)), ...(L > 5 ? [[ARMS[w].special]] : [])];
-/** The opponent for fight n (0..49), tuned to how deep you are. bare: a climb without weapons */
+const armedSet = (w, e) => [...ARMS[w].combos.slice(0, 4 + Math.ceil(e * .5)), ...(e > 5 ? [[ARMS[w].special]] : [])];
+/** How skilled the fighters of a level (0..99) are, 0 to 9. It climbs fast at first, then ever more slowly, while health and strength keep rising. */
+export const skill = L => 9 * (L / 99) ** .55;
+/** The opponent for fight n (0..499), tuned to how deep you are. bare: a climb without weapons */
 export function opponent(n, bare = false) {
-  const L = n / 5 | 0, i = n % 5, b = FOES[i], v = LEVELS[L], d = n / (TOTAL - 1), boss = i === 4, arms = bare ? null : boss ? BOSS[L] : [OWN[i]], more = b.more.slice(0, Math.floor(L * .62 + (boss && L ? 1 : 0)));
-  return { ...b, ...(i || !L ? {} : { guard: .32, parry: .06 }), body: i, name: v.foes[i][0], say: v.foes[i][1], glow: d, boss, arms, sets: arms?.map(w => armedSet(w, L)),
-    hp: (i || !L ? 1 : 1.18) * b.hp * lerp(1.05, 2.8, d) * (boss ? 1.12 : 1), power: (i || !L ? 1 : 1.32) * b.power * lerp(1.18, 2.80, d ** .88) * (arms ? L === 8 && boss ? .78 : L === 3 && boss ? .74 : .90 : bare && boss ? lerp(1, .70, d) * (L === 6 ? .84 : 1) : 1), speed: (i || !L ? 1 : 1.07) * b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + L * .006 : 1),
-    rest: [lerp(.62, .06, d ** .6), lerp(1.2, .36, d ** .6)].map(v => v * (n === 19 ? 1.9 : 1)), guardP: Math.min(.55, b.guard + d * .22), dodgeP: Math.min(.52, .10 + b.dodge * .8 + d * .32), parryP: Math.min(.32, b.parry + d * .18),
-    wit: L ? lerp(.52, .98, d) : .28 + i * .03, nerve: L ? lerp(i ? 3.4 : 2.3, 2.0, d ** .6) + (n === 19 ? .7 : 0) : 5.2 - i * .15, feint: lerp(.04, .5, d), escape: Math.round(lerp(11, 5, d)), juggle: L < 2 ? 0 : 1 + (L / 3 | 0), kip: L > 2, quick: lerp(.85, .35, d), combos: arms ? armedSet(arms[0], L) : L > 5 ? [...b.combos.slice(1), ...more, ...more] : [...b.combos, ...more] };
+  const L = n / 5 | 0, i = n % 5, b = FOES[i], v = LEVELS[L], q = L / 99, e = skill(L), d = Math.min(1, (e * 5 + i) / 49), boss = i === 4, set = BOSS[L % 10], arms = bare ? null : boss ? set.slice(0, L < 20 ? 1 : 3) : [OWN[i]], more = b.more.slice(0, Math.floor(e * .62 + (boss && L ? 1 : 0))), hard = [1 + HARD.hp * q, 1 + HARD.power * q];
+  return { ...b, ...(i || !L ? {} : { guard: .32, parry: .06 }), body: i, name: v.foes[i][0], say: v.foes[i][1], glow: d, boss, arms, sets: arms?.map(w => armedSet(w, e)), element: L >= WAKE ? v.element : null, rank: Math.min(10, 1 + (L - WAKE) / 6 + (boss ? 2 : 0) | 0),
+    hp: (i || !L ? 1 : 1.18) * b.hp * lerp(1.05, 2.8, d) * (boss ? 1.12 : 1) * hard[0], power: (i || !L ? 1 : 1.32) * b.power * lerp(1.18, 2.80, d ** .88) * (arms ? boss && arms.length > 1 ? .80 : .90 : bare && boss ? lerp(1, .70, d) : 1) * (i === 2 ? 1 - (bare ? .24 : .14) * q : 1) * hard[1], speed: (i || !L ? 1 : 1.07) * b.speed * lerp(1, 1.24, d), wind: b.wind * lerp(.92, 1.42, d), walk: b.walk * lerp(1, 1.3, d), size: (b.scale || 1) * (boss ? 1.05 + e * .006 : 1),
+    rest: [lerp(.62, .06, d ** .6), lerp(1.2, .36, d ** .6)], guardP: Math.min(.55, b.guard + d * .22), dodgeP: Math.min(.52, .10 + b.dodge * .8 + d * .32), parryP: Math.min(.32, b.parry + d * .18),
+    wit: L ? lerp(.52, .98, d) : .28 + i * .03, nerve: L ? lerp(i ? 3.4 : 2.3, 2.0, d ** .6) : 5.2 - i * .15, feint: lerp(.04, .5, d), escape: Math.round(lerp(11, 5, d)), juggle: e < 2 ? 0 : 1 + (e / 3 | 0), kip: e > 2, quick: lerp(.85, .35, d), combos: arms ? armedSet(arms[0], e) : e > 5 ? [...b.combos.slice(1), ...more, ...more] : [...b.combos, ...more] };
 }
 /** You grow a little with every level you clear */
-export const growth = L => ({ hp: 1 + L * .07, power: 1 + L * .075 });
+export const growth = L => ({ hp: 1 + skill(L) * .07, power: 1 + skill(L) * .075 });

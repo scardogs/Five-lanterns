@@ -1,9 +1,9 @@
 // The enemies' decisions, the training dummy, and an autopilot that plays the hero for the title screen and for testing.
 import { MOVES } from './moves.js';
 const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], P = p => Math.random() < p, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const threat = (o, dist) => o.state === 'attack' && o.t < o.move.hit[1] && dist < o.move.reach + (o.move.fly > 0 ? 2.8 : o.move.stepAt ? 1.8 : .9);
+export const threat = (o, dist) => o.state === 'attack' && o.t < o.move.hit[1] && dist < o.move.reach + (o.move.fly > 0 ? 2.8 : o.move.stepAt ? 1.8 : .9);
 const reachOf = m => m.reach + (m.fly > 0 ? Math.min(2.2, m.fly * .3) : m.stepAt ? 1.3 : m.back ? -.2 : .30);
-const rateOf = f => { const m = f.move, r = f.t < m.hit[0] - .05 ? f.o.wind || 1 : f.o.speed || 1; return (m.vy || m.multi ? clamp(r, .85, 1.3) : r) * (f.t < m.hit[0] - .05 ? f.tempo || 1 : 1); };
+export const rateOf = f => { const m = f.move, r = f.t < m.hit[0] - .05 ? f.o.wind || 1 : f.o.speed || 1; return (m.vy || m.multi ? clamp(r, .85, 1.3) : r) * (f.t < m.hit[0] - .05 ? f.tempo || 1 : 1); };
 /** The blow of o that comes next: when a multi-hit move is half done, its later hits still matter */
 const nextHit = o => o.move.w.find(w => w.hit[1] > o.t) || o.move.w.at(-1);
 const danger = m => m.heavy, fists = [['shoulder'], ['sweep', 'elbow'], ['shoulder', 'cross'], ['hammer']];
@@ -61,7 +61,7 @@ export class Dummy {
   constructor(f, kind) { this.f = f; this.kind = kind; this.wait = 1.6; this.n = 0; this.plan = []; }
   update(dt, foe) {
     const f = this.f, inp = { x: 0, z: 0, block: false }, d = f.pos.distanceTo(foe.pos); if (f.arms?.id && !f.armed && !f.busy) f.swap(); if (this.kind === 'block') { inp.block = d < 4 && !f.busy; return inp; } if (this.kind !== 'slow' || f.busy) return inp;
-    this.wait -= dt; if (foe.helpless || foe.state === 'air') this.wait = Math.max(this.wait, 1); if (this.wait > 0) return inp; const S = f.school, L = [S.P[0], S.K[0], S.P[1], S.K[1], S.gK, S.fly], k = L[this.n % L.length]; if (d < reachOf(MOVES[k])) { f.attack(k); f.tempo = .5; this.n++; this.wait = 1.9; } else inp.z = 1; return inp;
+    this.wait -= dt; if (foe.helpless || foe.state === 'air') this.wait = Math.max(this.wait, 1); if (this.wait > 0) return inp; const S = f.school, L = [S.P[0], S.K[0], S.P[1], S.K[1], S.gK, S.fly], k = L[this.n % L.length]; if (d < reachOf(MOVES[k])) { f.attack(k); f.tempo = .5; if (++this.n % 3 === 0) f.iron = true; /* every third blow glows red, to practise the dodge */ this.wait = 1.9; } else inp.z = 1; return inp;
   }
 }
 /** Plays the hero. skill 0..1. arm: 'fists', 'weapon' or 'both' */

@@ -20,8 +20,14 @@ vec3 disp(vec3 p,out float b){vec3 o=vec3(0.);b=0.;if(dentOn<.5)return o;
  if(y<.95&&ax<.24)o+=mix(limbB[3].xyz,limbB[2].xyz,smoothstep(-.02,.02,p.x))*sin(3.14159*clamp((y-.04)/.91,0.,1.));
  float s1=(ax-.135)*.7071+(1.43-y)*.7071;o+=(p.x>0.?limbB[0].xyz:limbB[1].xyz)*sin(3.14159*clamp(s1/.56,0.,1.))*smoothstep(.17,.24,ax)*step(.85,y);
  return o;}
-vec3 dent(vec3 p,inout vec3 n){float b,c;vec3 o=disp(p,b);vD=b;if(dentOn<.5)return o;vec3 t=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),u=cross(n,t);const float e=.007;
- vec3 m=cross(t*e+disp(p+t*e,c)-o,u*e+disp(p+u*e,c)-o);float l=length(m);if(l>1e-9){m/=l;n=normalize(dot(m,n)<0.?n:m+n*.12);}return o;}`;
+vec3 dent(vec3 p,inout vec3 n){float b,c;vec3 o=disp(p,b);vD=b;if(dentOn<.5)return o;
+#if defined(LITE)&&(LITE>1)
+ return o;
+#else
+ vec3 t=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),u=cross(n,t);const float e=.007;
+ vec3 m=cross(t*e+disp(p+t*e,c)-o,u*e+disp(p+u*e,c)-o);float l=length(m);if(l>1e-9){m/=l;n=normalize(dot(m,n)<0.?n:m+n*.12);}return o;
+#endif
+}`;
 export const dentUniforms = d => ({ dentP: { value: d.p }, dentD: { value: d.d }, dentR: { value: d.r }, headB: { value: d.head }, bodyB: { value: d.body }, limbB: { value: d.limb }, dentOn: d.on });
 /** The shadow has to bend with the body, or dents would shade themselves */
 export function dentShadow(d) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.customProgramCacheKey = () => 'dentShadow'; m.onBeforeCompile = s => { Object.assign(s.uniforms, dentUniforms(d)); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DENT}`).replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 dn=normal;transformed+=dent(position,dn);}'); }; return m; }
@@ -32,42 +38,71 @@ function patch(m, key, { dents = null, vp = '', v = '', fp = '', map = '', col =
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${vp}`).replace('#include <project_vertex>', `#include <project_vertex>\n${v}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${fp}`).replace('#include <map_fragment>', map).replace('#include <color_fragment>', `#include <color_fragment>\n${col}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${rough}`).replace('#include <metalnessmap_fragment>', metal || '#include <metalnessmap_fragment>').replace('#include <normal_fragment_maps>', normal).replace('#include <opaque_fragment>', `${out}\n#include <opaque_fragment>`);
     // Subsurface scattering, approximated: light wraps past the shadow edge, red furthest
-    if (wrap) f = f.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `{vec3 w=vec3(${wrap});float d=dot(geometryNormal,directLight.direction);vec3 k=clamp((vec3(d)+w)/((1.+w)*(1.+w)),0.,1.);reflectedLight.directDiffuse+=k*directLight.color*BRDF_Lambert(material.diffuseColor);}`));
+    if (wrap) f = f.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replaceAll('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `{vec3 w=vec3(${wrap});float d=dot(geometryNormal,directLight.direction);vec3 k=clamp((vec3(d)+w)/((1.+w)*(1.+w)),0.,1.);reflectedLight.directDiffuse+=k*directLight.color*BRDF_Lambert(material.diffuseColor);}`));
     s.fragmentShader = f;
   };
   return m;
 }
 const TRI = /* glsl */`varying vec3 vW;uniform sampler2D tA,tN;uniform float uS,uWet,uBump;${NOISE}
 vec3 gA,gN;vec4 gM;
+#ifdef LITE
+// one face at a time: the axis it looks along most
+void tri(vec3 nw){vec3 p=vW*uS,a=abs(nw);vec2 q;vec4 n;if(a.y>=a.x&&a.y>=a.z)q=p.xz;else if(a.x>a.z)q=p.zy;else q=p.xy;gA=texture2D(tA,q).rgb;n=texture2D(tN,q);gM=n;vec2 b=(n.xy*2.-1.)*uBump;gN=normalize(nw+(a.y>=a.x&&a.y>=a.z?vec3(b.x,0.,b.y):a.x>a.z?vec3(0.,b.y,b.x):vec3(b.x,b.y,0.)));}
+#else
 void tri(vec3 nw){vec3 w=pow(abs(nw),vec3(5.));w/=w.x+w.y+w.z;vec3 p=vW*uS;
  vec4 ax=texture2D(tA,p.zy),ay=texture2D(tA,p.xz),az=texture2D(tA,p.xy);gA=ax.rgb*w.x+ay.rgb*w.y+az.rgb*w.z;
  vec4 nx=texture2D(tN,p.zy),ny=texture2D(tN,p.xz),nz=texture2D(tN,p.xy);gM=nx*w.x+ny*w.y+nz*w.z;
- vec2 a=(nx.xy*2.-1.)*uBump,b=(ny.xy*2.-1.)*uBump,c=(nz.xy*2.-1.)*uBump;gN=normalize(nw+vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z);}`;
+ vec2 a=(nx.xy*2.-1.)*uBump,b=(ny.xy*2.-1.)*uBump,c=(nz.xy*2.-1.)*uBump;gN=normalize(nw+vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z);}
+#endif`;
 /** Static scenery: textures projected along the three world axes, darkened and polished by rain */
 export function scenery(tex, { scale = .5, wet = .6, bump = 1, color = 0xffffff, metal = 0, rough = 1, emissive } = {}) {
   const m = new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, vertexColors: true }); if (emissive) m.emissive.set(emissive);
   return patch(m, 'scenery', { vp: 'varying vec3 vW;', v: VERT_WORLD, fp: TRI, uniforms: { tA: { value: tex.a }, tN: { value: tex.n }, uS: { value: scale }, uWet: { value: wet }, uBump: { value: bump } },
-    map: 'vec3 nW0=normalize(cross(dFdx(vW),dFdy(vW)));tri(nW0);float up=clamp(gN.y*.7+.35,0.,1.);float wetK=uWet*mix(.45,1.,up)*smoothstep(.25,.6,n2(vW.xz*1.3+vW.y*2.)+.25);diffuseColor.rgb*=gA*gM.a*mix(1.,.55,wetK);',
-    rough: 'roughnessFactor*=mix(gM.z,.16+gM.z*.22,wetK);', normal: 'tri(inverseTransformDirection(normal,viewMatrix));normal=normalize((viewMatrix*vec4(gN,0.)).xyz);' });
+    map: '\n#ifdef LITE\n#ifdef FLAT_SHADED\nvec3 nW0=normalize(cross(dFdx(vW),dFdy(vW)));\n#else\nvec3 nW0=inverseTransformDirection(normalize(vNormal),viewMatrix);\n#endif\n#ifdef DOUBLE_SIDED\nnW0*=gl_FrontFacing?1.:-1.;\n#endif\n#else\nvec3 nW0=normalize(cross(dFdx(vW),dFdy(vW)));\n#endif\ntri(nW0);float up=clamp(gN.y*.7+.35,0.,1.);float wetK=uWet*mix(.45,1.,up)*smoothstep(.25,.6,n2(vW.xz*1.3+vW.y*2.)+.25);diffuseColor.rgb*=gA*gM.a*mix(1.,.55,wetK);',
+    rough: 'roughnessFactor*=mix(gM.z,.16+gM.z*.22,wetK);', normal: '\n#ifndef LITE\ntri(inverseTransformDirection(normal,viewMatrix));\n#endif\nnormal=normalize((viewMatrix*vec4(gN,0.)).xyz);' });
 }
 export const RIPPLE = /* glsl */`
-vec2 ripples(vec2 p,float t){vec2 n=vec2(0.);for(int k=0;k<3;k++){float s=1.7+float(k)*1.1;vec2 q=p*s+float(k)*7.3,i=floor(q);
+vec2 ripples(vec2 p,float t){vec2 n=vec2(0.);
+#if defined(LITE)&&(LITE>1)
+#define RINGS 1
+#else
+#define RINGS 3
+#endif
+ for(int k=0;k<RINGS;k++){float s=1.7+float(k)*1.1;vec2 q=p*s+float(k)*7.3,i=floor(q);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=i+vec2(x,y);float r=h12(c+float(k)*31.);float ti=t*1.55+r*9.;float cy=floor(ti),a=fract(ti);vec2 o=q-c-h22(c+cy*3.7);float d=length(o),w=d-a*1.05;
   n+=o/max(d,1e-3)*sin(w*34.)*exp(-w*w*160.)*(1.-a)*(1.-a);}}return n;}`;
 /** The courtyard: paving slabs, standing water, rain rings and a mirrored picture of the scene */
 export const BLOOD = { value: null };
+/** Lighter settings: a picture of the level all round, taken from the middle of the floor, that the wet stone mirrors */
+export const AROUND = { value: null };
+/* What a floor is made of. fk: x planks, y polish, z rain rings, w glowing cracks. edge: how far it reaches before the drop (0: forever) */
+export const FLOOR = { tA: { value: null }, tN: { value: null }, fS: { value: .25 }, fTint: { value: new THREE.Vector3(1, 1, 1) }, fWet: { value: 0 }, fk: { value: new THREE.Vector4(0, 0, 1, 0) }, fEdge: { value: 0 }, fInlay: { value: new THREE.Vector4(1, .6, .2, 0) }, fHot: { value: new THREE.Vector3(1, .25, .04) } };
 export function courtyard(tex, tRefl, reflM) {
+  FLOOR.tA.value = tex.a; FLOOR.tN.value = tex.n;
   const m = new THREE.MeshStandardMaterial({ roughness: 1 });
-  return patch(m, 'courtyard', { vp: 'varying vec3 vW;', v: VERT_WORLD, uniforms: { tA: { value: tex.a }, tN: { value: tex.n }, tRefl: { value: tRefl }, reflM: { value: reflM }, time: U.time, tBlood: BLOOD },
-    fp: `varying vec3 vW;uniform sampler2D tA,tN,tRefl,tBlood;uniform mat4 reflM;uniform float time;${NOISE}${RIPPLE}\nfloat pud,bd;vec3 nW;`,
-    map: `vec2 uv=vW.xz*.25;vec4 A=texture2D(tA,uv),N=texture2D(tN,uv);
-     float lvl=.30+.62*smoothstep(.36,.66,fb2(vW.xz*.21+4.7))-.05*smoothstep(3.,9.,length(vW.xz));pud=smoothstep(-.02,.09,lvl-A.a);
+  return patch(m, 'courtyard', { vp: 'varying vec3 vW;', v: VERT_WORLD, uniforms: { ...FLOOR, tRefl: { value: tRefl }, reflM: { value: reflM }, time: U.time, tBlood: BLOOD, tAround: AROUND },
+    fp: `varying vec3 vW;uniform sampler2D tA,tN,tRefl,tBlood;uniform mat4 reflM;
+#if defined(LITE)&&(LITE>1)
+uniform samplerCube tAround;
+#endif
+uniform float time,fS,fWet,fEdge;uniform vec3 fTint,fHot;uniform vec4 fk,fInlay;${NOISE}${RIPPLE}\nfloat pud,bd,inl,crk;vec3 nW;float oct(vec2 p){p=abs(p);return max(max(p.x,p.y),(p.x+p.y)*.70711);}
+float band(float d,float w){float f=fwidth(d)+1e-5;return 1.-smoothstep(w-f*.5,w+f,abs(d));}`,
+    map: `float od=oct(vW.xz);if(fEdge>0.&&od>fEdge)discard;vec2 uv=vW.xz*fS;vec2 pl=vec2(vW.x/.34,vW.z);float pid=floor(pl.x);if(fk.x>.5)uv+=vec2(h12(vec2(pid,3.)),h12(vec2(pid,7.)));vec4 A=texture2D(tA,uv),N=texture2D(tN,uv);
+     if(fk.x>.5){float ln=fract((pl.y+h12(vec2(pid,1.))*3.)/3.2);float gap=max(1.-smoothstep(.012,.035,min(fract(pl.x),1.-fract(pl.x))),1.-smoothstep(.0012,.0035,min(ln,1.-ln)));A.rgb*=(.72+.5*h12(vec2(pid,floor((pl.y+h12(vec2(pid,1.))*3.)/3.2))))*(1.-gap*.85);A.a=mix(A.a,.1,gap);}
+     A.rgb*=fTint;vec2 ap=vec2(atan(vW.x,vW.z),length(vW.xz));float star=abs(fract(ap.x*8./6.28318+.5)-.5);inl=fInlay.w*max(max(band(ap.y-5.75,.05),band(ap.y-6.05,.018)),max(band(ap.y-1.55,.03),band(ap.y-mix(1.7,5.6,1.-star*2.),.022)*step(1.6,ap.y)));A.rgb=mix(A.rgb,fInlay.rgb*(.7+.5*N.a),inl*.9);
+     crk=0.;if(fk.w>0.){float q=abs(fb2(vW.xz*.85+3.)*2.-1.);crk=fk.w*smoothstep(.055,.0,q)*smoothstep(3.2,7.,od)*(.55+.45*sin(time*1.6+vW.x*2.+vW.z*3.));}
+     float lvl=.30+.62*smoothstep(.36,.66,fb2(vW.xz*.21+4.7))-.05*smoothstep(3.,9.,length(vW.xz))+fWet;pud=smoothstep(-.02,.09,lvl-A.a);
      float grime=.75+.5*fb2(vW.xz*.6);diffuseColor.rgb=A.rgb*grime*N.a*mix(.62,.34,pud);
-     float far=length(vW-cameraPosition);vec2 rp=ripples(vW.xz,time)*smoothstep(16.,4.,far);vec2 b=(N.xy*2.-1.)*mix(1.,.0,pud);vec2 bu=vW.xz/16.+.5;bd=all(lessThan(abs(bu-.5),vec2(.499)))?texture2D(tBlood,bu+rp*.0006*pud).r:0.;bd=1.-exp(-bd*mix(1.9,.8,pud)*(.75+.5*A.a));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.005,.004)*mix(1.,.8,pud),bd*.96);b*=1.-bd*.6;nW=normalize(vec3(b.x,1.,b.y)+vec3(rp.x,0.,rp.y)*mix(.05,.24,pud));`,
-    rough: 'roughnessFactor=mix(mix(.24+N.z*.34,.05,pud),.10,bd);', normal: 'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);',
-    out: `vec3 Vw=normalize(cameraPosition-vW);vec4 q=reflM*vec4(vW,1.);vec2 ru=q.xy/q.w+nW.xz*vec2(.10,.16);float lod=mix(3.1+N.z*1.6,.3,max(pud,bd*.6));
-     vec3 rf=vec3(0.);float st=mix(.035,.002,pud);for(int i=0;i<4;i++)rf+=textureLod(tRefl,ru+vec2(0.,(float(i)-1.5)*st),lod).rgb*.25;
-     float F=.022+.978*pow(1.-clamp(dot(Vw,nW),0.,1.),5.);F*=mix(.62,1.,max(pud,bd));outgoingLight=outgoingLight*(1.-F)+min(rf,vec3(9.))*F*1.25*mix(vec3(1.),vec3(1.,.45,.42),bd*.7);outgoingLight+=bd*vec3(.020,.0003,.0003);` });
+     float far=length(vW-cameraPosition);vec2 rp=vec2(0.);if(fk.z>0.&&far<16.)rp=ripples(vW.xz,time)*smoothstep(16.,4.,far)*fk.z;vec2 b=(N.xy*2.-1.)*mix(mix(1.,.28,fk.y),.0,pud);vec2 bu=vW.xz/16.+.5;bd=all(lessThan(abs(bu-.5),vec2(.499)))?texture2D(tBlood,bu+rp*.0006*pud).r:0.;bd=1.-exp(-bd*mix(1.9,.8,pud)*(.75+.5*A.a));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.005,.004)*mix(1.,.8,pud),bd*.96);b*=1.-bd*.6;nW=normalize(vec3(b.x,1.,b.y)+vec3(rp.x,0.,rp.y)*mix(.05,.24,pud));`,
+    rough: 'roughnessFactor=mix(mix(mix(mix(.24+N.z*.34,.10+N.z*.16,fk.y),.22,inl),.05,pud),.10,bd);', normal: 'normal=normalize((viewMatrix*vec4(nW,0.)).xyz);',
+    out: `vec3 Vw=normalize(cameraPosition-vW);vec3 rf=vec3(0.);
+#if defined(LITE)&&(LITE>1)
+ {vec3 R=reflect(-Vw,normalize(nW*vec3(.55,1.,.55)));R.y=max(R.y,.02);float ra=max(dot(R.xz,R.xz),1e-4),rb=dot(R.xz,vW.xz),rc=min(dot(vW.xz,vW.xz)-132.,-1.),rt=(-rb+sqrt(rb*rb-ra*rc))/ra;vec3 d=vW+R*min(rt,60.)-vec3(0.,1.4,0.);rf=textureLod(tAround,d,mix(mix(3.6+N.z,2.4+N.z*.8,fk.y),.4,max(pud,bd*.6))).rgb;}
+#else
+ vec4 q=reflM*vec4(vW,1.);vec2 ru=q.xy/q.w+nW.xz*vec2(.10,.16);float lod=mix(mix(3.1+N.z*1.6,1.5+N.z,fk.y),.3,max(pud,bd*.6));float st=mix(.035,.002,pud);for(int i=0;i<4;i++)rf+=textureLod(tRefl,ru+vec2(0.,(float(i)-1.5)*st),lod).rgb*.25;
+#endif
+
+     float F=.022+.978*pow(1.-clamp(dot(Vw,nW),0.,1.),5.);F*=mix(mix(.62,1.,fk.y),1.,max(pud,bd));F+=fk.y*.035*(1.-pud);outgoingLight=outgoingLight*(1.-F)+min(rf,vec3(9.))*F*1.25*mix(vec3(1.),vec3(1.,.45,.42),bd*.7);outgoingLight+=bd*vec3(.020,.0003,.0003)+fHot*crk*3.;` });
 }
 const VR = 'attribute vec3 rp;attribute float kind;varying vec3 vR;varying float vK;varying vec3 vW;', VRV = `vR=rp;vK=kind;${VERT_WORLD}`;
 const BODY = `varying vec3 vR,vW;varying float vK;uniform float time;${NOISE}
