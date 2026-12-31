@@ -8,7 +8,6 @@ export const KINDS = ['fire', 'water', 'lightning'];
 export const UPS = {
   fist: ['拳', 'Stone fists', 10, 'Punches hurt 9% more.', r => `Punches +${r * 9}%`],
   kick: ['腿', 'Iron shins', 10, 'Kicks hurt 9% more.', r => `Kicks +${r * 9}%`],
-  edge: ['刃', 'Keen edge', 10, 'Your weapon hurts 9% more.', r => `Weapon +${r * 9}%`],
   art: ['秘', 'Secret scroll', 8, 'Your secret art hurts 14% more.', r => `Secret art +${r * 14}%`],
   life: ['命', 'Long life', 10, '9% more health.', r => `Health +${r * 9}%`],
   skin: ['铁', 'Iron skin', 8, 'Hits hurt you 5% less.', r => `Hits taken -${Math.round((1 - .95 ** r) * 100)}%`],
@@ -33,16 +32,16 @@ export const ELEMENT = {
 const burn = r => .20 + .05 * r, chill = r => .10 + .022 * r, sip = r => .02 + .005 * r, zap = r => .16 + .024 * r;
 
 export const fresh = () => ({ ups: {}, el: {}, use: null, n: 0, seed: Math.random() * 1e9 | 0 });
-/** A run read back from a save. Older saves have no upgrades yet, and get to choose all they are owed. */
-export function revive(s) { const r = fresh(); if (s?.run) for (const k of ['ups', 'el', 'use', 'n', 'seed']) if (s.run[k] !== undefined) r[k] = s.run[k]; return r; }
+/** A run read back from a save. Older saves have no upgrades yet, and get to choose all they are owed. Upgrades that are gone from the game can be chosen again. */
+export function revive(s) { const r = fresh(); if (s?.run) for (const k of ['ups', 'el', 'use', 'n', 'seed']) if (s.run[k] !== undefined) r[k] = s.run[k]; for (const k in r.ups) if (!UPS[k]) { r.n = Math.max(0, r.n - r.ups[k]); delete r.ups[k]; } return r; }
 /** Upgrades still to choose on arriving at this level (0 to 99) */
 export const owed = (run, level) => Math.max(0, level - run.n);
 const waking = run => run.n === WAKE - 2;
 /** The three on offer. The same run and place always offers the same three, so loading again does not change them. */
-export function offer(run, bare) {
+export function offer(run) {
   if (waking(run)) return KINDS.map(k => ({ kind: k }));
   let s = run.seed + run.n * 7919 >>> 0; const rnd = () => { s = s + 0x6D2B79F5 >>> 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; rnd();
-  const pool = Object.keys(UPS).filter(k => (run.ups[k] || 0) < UPS[k][2] && !(bare && k === 'edge')), out = [];
+  const pool = Object.keys(UPS).filter(k => (run.ups[k] || 0) < UPS[k][2]), out = [];
   if (run.use) { const open = KINDS.filter(k => (run.el[k] || 0) < 10); if (open.length) { const k = (run.el[run.use] || 0) < 10 && rnd() < .72 ? run.use : open[rnd() * open.length | 0]; out.push({ kind: k }); } }
   while (out.length < 3 && pool.length) out.push({ id: pool.splice(rnd() * pool.length | 0, 1)[0] }); return out;
 }
@@ -53,10 +52,10 @@ export function card(run, c) {
 }
 export function take(run, c) { run.n++; if (c.kind) { run.el[c.kind] = (run.el[c.kind] || 0) + 1; if (run.el[c.kind] === 1) run.use = c.kind; } else run.ups[c.id] = (run.ups[c.id] || 0) + 1; }
 /** A run as it might look at this level, for the training room */
-export function sample(level, bare, kind) { const r = fresh(); r.seed = 7; while (r.n < level) { const o = offer(r, bare); take(r, o[r.n % o.length]); } r.use = kind || null; if (kind) r.el[kind] = Math.max(r.el[kind] || 0, 1, Math.round((level - 45) / 5)); return r; }
+export function sample(level, kind) { const r = fresh(); r.seed = 7; while (r.n < level) { const o = offer(r); take(r, o[r.n % o.length]); } r.use = kind || null; if (kind) r.el[kind] = Math.max(r.el[kind] || 0, 1, Math.round((level - 45) / 5)); return r; }
 /** The numbers the fight uses */
 export function stats(run) {
-  const u = k => run?.ups[k] || 0; return { fist: 1 + .09 * u('fist'), kick: 1 + .09 * u('kick'), edge: 1 + .09 * u('edge'), art: 1 + .14 * u('art'), life: 1 + .09 * u('life'), tough: .95 ** u('skin'), thrift: 1 / (1 + .14 * u('lung')), breath: 1 + .15 * u('rest'), mind: 1 + .14 * u('mind'), crush: 1 + .12 * u('crush'), mend: .09 * u('mend'), slow: 1 + .10 * u('ghost'), cost: 4 * u('ghost'), leech: .015 * u('blood'), walk: 1 + .06 * u('wind'), speed: 1 + .02 * u('wind'), sky: 1 + .12 * u('sky'), tiger: 1 + .14 * u('tiger'), parry: 1 + .12 * u('wall'), palm: .01 * u('wall') };
+  const u = k => run?.ups[k] || 0; return { fist: 1 + .09 * u('fist'), kick: 1 + .09 * u('kick'), art: 1 + .14 * u('art'), life: 1 + .09 * u('life'), tough: .95 ** u('skin'), thrift: 1 / (1 + .14 * u('lung')), breath: 1 + .15 * u('rest'), mind: 1 + .14 * u('mind'), crush: 1 + .12 * u('crush'), mend: .09 * u('mend'), slow: 1 + .10 * u('ghost'), cost: 4 * u('ghost'), leech: .015 * u('blood'), walk: 1 + .06 * u('wind'), speed: 1 + .02 * u('wind'), sky: 1 + .12 * u('sky'), tiger: 1 + .14 * u('tiger'), parry: 1 + .12 * u('wall'), palm: .01 * u('wall') };
 }
 export const NONE = stats(null);
 

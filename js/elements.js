@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { U, LAMPS, clamp, lerp, rng } from './shared.js';
 import { B } from './rig.js';
-import { ARMS } from './styles.js';
 
 export const ELEMENTS = {
   fire: { name: 'Fire', col: [7, 2.1, .38], css: '#ff7a2c' },
@@ -248,16 +247,15 @@ export class Elements {
     let any = false; for (let i = 0; i < 4; i++) any = this.pools[i].commit(t) || any; if (!any && t > 400) { this.now.value = 1; for (const q of this.pools) q.until = 0; this.sF.fill(-9); } // the clock starts again while nobody is looking, to stay exact
   }
 
-  /** The element on the hands, feet or blade of fighter k */
+  /** The element on the hands and feet of fighter k */
   live(k, a, dt) {
-    const f = a.f, id = a.id, g = a.g, tip = f.rig.tip, m = f.state === 'attack' ? f.move : null, on = m && f.t > m.hit[0] - .12 && f.t < m.w[m.w.length - 1].hit[1] + .07, blade = on && m.edge && f.armed; let hot = 0;
-    if (on && !blade) if (m.multi) for (let i = 0; i < m.w.length; i++) hot |= 1 << m.w[i].limb; else hot = 1 << f.blow.limb;
+    const f = a.f, id = a.id, g = a.g, tip = f.rig.tip, m = f.state === 'attack' ? f.move : null, on = m && f.t > m.hit[0] - .12 && f.t < m.w[m.w.length - 1].hit[1] + .07; let hot = 0;
+    if (on) if (m.multi) for (let i = 0; i < m.w.length; i++) hot |= 1 << m.w[i].limb; else hot = 1 << f.blow.limb;
     const big = m ? clamp(m.special ? 1.35 : .75 + m.dmg * .018, .75, 1.35) : 1, str = .80 + .2 * g;
-    if (f.armed && f.arms?.e) for (let i = 0; i < (ARMS[f.weapon]?.twin ? 2 : 1); i++) { const e = f.arms.e[i]; if (blade) { this.ribbon(8 + k * 2 + i, e.b, e.t, id, 0, str, (id === 0 ? .20 : id === 1 ? .26 : .16) * (1 + .5 * g)); this.shine(id, e.t.x, e.t.y, e.t.z, .30 + .3 * g); } this.edge(e, id, g, blade, dt); }
     for (let l = 0; l < 4; l++) {
       const p = tip[l], h = hot >> l & 1, n = k * 4 + l, j = n * 3, L = this.last, V = this.vel, ok = this.lastF[n] === this.frame - 1 && dt > 1e-4; if (!ok) { L[j] = p.x; L[j + 1] = p.y; L[j + 2] = p.z; } const d = Math.max(dt, 1e-4); V[0] = clamp((p.x - L[j]) / d, -9, 9); V[1] = clamp((p.y - L[j + 1]) / d, -9, 9); V[2] = clamp((p.z - L[j + 2]) / d, -9, 9); this.lastF[n] = this.frame;
       if (h) { this.ribbon(n, p, null, id, (id === 1 ? .060 : .085) * (.8 + .55 * g) * big, str, (id === 0 ? .24 : id === 1 ? .32 : .18) * (1 + .5 * g)); this.shine(id, p.x, p.y, p.z, .30 + .3 * g); }
-      const still = l < 2 ? f.armed ? 0 : 1 : g > .2 ? .35 + .3 * g : 0; if (h || still) this.limb(k, l, p, L[j], L[j + 1], L[j + 2], V, id, g, h ? big : 0, still, dt, f); L[j] = p.x; L[j + 1] = p.y; L[j + 2] = p.z;
+      const still = l < 2 ? 1 : g > .2 ? .35 + .3 * g : 0; if (h || still) this.limb(k, l, p, L[j], L[j + 1], L[j + 2], V, id, g, h ? big : 0, still, dt, f); L[j] = p.x; L[j + 1] = p.y; L[j + 2] = p.z;
     }
   }
   limb(k, l, p, lx, ly, lz, V, id, g, hot, still, dt, f) {
@@ -272,14 +270,6 @@ export class Elements {
       const n = this.many(dt * (hot ? 30 + 20 * g : still * (9 + 12 * g))), q = l < 2 ? f.rig.p[B.el + l * 5] : f.rig.p[B.kn + (l - 2) * 5]; for (let i = 0; i < n; i++) { const e = .15 + .75 * R(), r = .07 + .07 * g; if (R() < .55) this.arc(p.x + (R() - .5) * .09, p.y + (R() - .5) * .09, p.z + (R() - .5) * .09, lerp(p.x, q.x, e) + (R() - .5) * r, lerp(p.y, q.y, e) + (R() - .5) * r, lerp(p.z, q.z, e) + (R() - .5) * r, .0028 + .0016 * g + (hot ? .0015 : 0), .42, .07 + .09 * R(), 0, g > .4 ? 1 : 0); else { const a = R() * TAU, u = R() - .4; this.arc(p.x, p.y, p.z, p.x + Math.cos(a) * r * 1.7, Math.max(.03, p.y + u * r * 2.4), p.z + Math.sin(a) * r * 1.7, .0026 + .0014 * g, .45, .06 + .07 * R(), 0, hot ? 1 : 0); } }
       for (let i = this.many(dt * (hot ? 70 + 70 * g : still * (3 + 9 * g))); i > 0; i--) this.bit(SPARK, p.x, p.y, p.z, V[0] * .3 + (R() - .5) * 3, V[1] * .3 + (R() - .2) * 2.4, V[2] * .3 + (R() - .5) * 3, .0035 + .003 * R(), .15 + .25 * R()); if (still && R() < dt * 9) this.bit(FLASH + 2, p.x, p.y, p.z, 0, 0, 0, .10 + .07 * g, .08, 0, .14);
     }
-  }
-  /** Along a drawn weapon: e.b is where the edge starts, e.t its tip */
-  edge(e, id, g, hot, dt) {
-    const b = e.b, t = e.t, len = Math.min(1.4, b.distanceTo(t)), s = .8 + .6 * g; if (id === 0) {
-      for (let i = this.many(dt * len * (hot ? 150 + 130 * g : 90 + 110 * g)); i > 0; i--) { const u = R() ** .8; this.bit(FLAME, lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), (R() - .5) * .4, .3 + .5 * R(), (R() - .5) * .4, (hot ? .062 : .040) * s * (.7 + .6 * R()), .18 + .18 * R(), 0, .95); }
-      for (let i = this.many(dt * (hot ? 70 + 50 * g : 4 + 10 * g)); i > 0; i--) { const u = R(); this.bit(EMBER, lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), (R() - .5) * 1.5, .4 + R(), (R() - .5) * 1.5, .004 + .004 * R(), .4 + .6 * R()); }
-    } else if (id === 1) { for (let i = this.many(dt * len * (hot ? 150 + 120 * g : 26 + 34 * g)); i > 0; i--) { const u = R(), c = hot ? 1.8 : .3; this.bit(DROP, lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), (R() - .5) * c, (R() - .5) * c, (R() - .5) * c, .005 + .009 * R() * R() * s, .9, 0, 1.2); } if (R() < dt * (6 + 8 * g)) { const u = R(); this.bit(MIST, lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), 0, -.2, 0, .10, .6, 0, .8); } }
-    else { for (let i = this.many(dt * (hot ? 28 : 13 + 16 * g)); i > 0; i--) { const u = .8 * R(), v = Math.min(1, u + .2 + .4 * R()); this.arc(lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), lerp(b.x, t.x, v), lerp(b.y, t.y, v), lerp(b.z, t.z, v), .0028 + .0018 * g, .36, .06 + .08 * R(), 0, g > .4 ? 1 : 0); } for (let i = this.many(dt * (hot ? 80 : 4 + 9 * g)); i > 0; i--) { const u = R(); this.bit(SPARK, lerp(b.x, t.x, u), lerp(b.y, t.y, u), lerp(b.z, t.z, u), (R() - .5) * 3, (R() - .2) * 2.4, (R() - .5) * 3, .0035 + .003 * R(), .15 + .25 * R()); } }
   }
   /** A point somewhere on the skin of f */
   skin(f, out) { const b = BODY[R() * BODY.length | 0], P = f.rig.p, u = R(), p = P[b[0]], q = P[b[1]], a = R() * TAU, r = b[2] * 1.2 * (f.scale || 1); return out.set(lerp(p.x, q.x, u) + Math.cos(a) * r, lerp(p.y, q.y, u) + (R() - .5) * .05, lerp(p.z, q.z, u) + Math.sin(a) * r); }

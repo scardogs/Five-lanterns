@@ -61,7 +61,7 @@ export class Rain {
     const dr = this.eaves = inst(1300, [['sd', 4]]); { const a = dr.attributes.sd.array; for (let i = 0; i < 1300; i++) { const s = i % 4; if (s < 2) { a.set([(Math.floor(r() * 100) - 49.5) * .27, 5.0, -10.92, r()], i * 4); } else { const e = s === 2 ? 1 : -1; a.set([e * 12.98, 3.4, 1.5 + (Math.floor(r() * 98) - 48.5) * .25, r()], i * 4); } } }
     this.list.push(add(dr, `attribute vec4 sd;${HEAD}void main(){float t=fract(time*1.05+sd.w)*.98;vec3 p=vec3(sd.x,sd.y-4.9*t*t,sd.z);L=glow(p);q=position.xy;a=step(0.,p.y);vec3 rt=normalize(cross(vec3(0.,1.,0.),cameraPosition-p));p+=rt*q.x*.0065+vec3(0.,1.,0.)*q.y*(.012+t*.11);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`, 'varying vec3 L;varying vec2 q;varying float a;void main(){gl_FragColor=vec4(L*(1.-q.x*q.x)*(1.-q.y*q.y)*a*1.1,1.);}'));
     const lf = inst(46, [['sd', 4]]); fill(lf, 'sd', r);
-    this.leaves = add(lf, `attribute vec4 sd;${HEAD}void main(){float T=time*(.10+.05*sd.w)+sd.z;float c=floor(T),t=fract(T);vec2 h=h22(vec2(sd.x*91.+c,sd.y*57.+c*2.));vec3 p=vec3(-8.5+h.x*13.+t*3.,5.4*(1.-t),9.-h.y*14.);p.x+=sin(time*1.3+sd.x*30.)*.5;p.z+=cos(time*1.1+sd.y*30.)*.5;L=glow(p);q=position.xy;float b=time*2.+sd.x*20.,g=time*1.4+sd.y*20.;vec3 X=vec3(cos(b),sin(b)*sin(g),sin(b)*cos(g)),Y=vec3(0.,cos(g),-sin(g));a=1.;p+=(X*q.x+Y*q.y)*.062;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`, 'uniform sampler2D tL;varying vec3 L;varying vec2 q;varying float a;void main(){if(texture2D(tL,q*.5+.5).g<.5)discard;gl_FragColor=vec4(vec3(.75,.07,.02)*L*1.6,1.);}', { tL: { value: leafTex } }, THREE.NormalBlending); this.leaves.material.depthWrite = true;
+    this.leaves = add(lf, `attribute vec4 sd;${HEAD}void main(){float T=time*(.10+.05*sd.w)+sd.z;float c=floor(T),t=fract(T);vec2 h=h22(vec2(sd.x*91.+c,sd.y*57.+c*2.));vec3 p=vec3(-8.5+h.x*13.+t*3.,5.4*(1.-t),9.-h.y*14.);p.x+=sin(time*1.3+sd.x*30.)*.5;p.z+=cos(time*1.1+sd.y*30.)*.5;L=glow(p);q=position.xy;float b=time*2.+sd.x*20.,g=time*1.4+sd.y*20.;vec3 X=vec3(cos(b),sin(b)*sin(g),sin(b)*cos(g)),Y=vec3(0.,cos(g),-sin(g));a=1.;p+=(X*q.x+Y*q.y)*.062*smoothstep(.9,2.2,length(cameraPosition-p));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`, 'uniform sampler2D tL;varying vec3 L;varying vec2 q;varying float a;void main(){if(texture2D(tL,q*.5+.5).g<.5)discard;gl_FragColor=vec4(vec3(.75,.07,.02)*L*1.6,1.);}', { tL: { value: leafTex } }, THREE.NormalBlending); this.leaves.material.depthWrite = true;
   }
   /** Which of the weather there is: rain, splashes, dripping eaves, maple leaves */
   mode(rain, eaves) { this.on = [rain, rain, eaves]; this.leaves.visible = eaves; this.show(true); }
@@ -103,27 +103,6 @@ export class Trails {
 }
 /** Broad swept light behind a blade: strips between where the edge began and ended a moment ago */
 const SN = 44;
-export class Sweeps {
-  constructor(scene) {
-    this.t = Array.from({ length: 4 }, () => ({ b: Array.from({ length: SN }, () => new THREE.Vector3()), t: Array.from({ length: SN }, () => new THREE.Vector3()), a: new Float32Array(SN), n: 0, col: [1, 1, 1] })); const n = 4 * SN * 2, g = this.g = new THREE.BufferGeometry(), I = [], e = new Float32Array(n * 2);
-    for (let k = 0; k < 4; k++) for (let i = 0; i < SN; i++) { const a = (k * SN + i) * 2; if (i < SN - 1) I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); e.set([0, i / SN, 1, i / SN], a * 2); }
-    g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('c', new THREE.BufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('e', new THREE.BufferAttribute(e, 2));
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'attribute vec4 c;attribute vec2 e;varying vec4 vc;varying vec2 ve;void main(){vc=c;ve=e;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 vc;varying vec2 ve;void main(){float edge=pow(ve.x,3.)+.9*smoothstep(.90,1.,ve.x);gl_FragColor=vec4(vc.rgb*(.14+edge),vc.a*(.12+edge)*smoothstep(0.,.10,ve.x));}' })); this.m.frustumCulled = false; this.m.renderOrder = 6; scene.add(this.m);
-    this.lb = new THREE.Vector3(); this.lt = new THREE.Vector3(); this.d0 = new THREE.Vector3(); this.d1 = new THREE.Vector3();
-  }
-  clear() { for (const t of this.t) t.n = 0; }
-  stop(k) { this.t[k].cut = true; }
-  add(s, b, t, a) { const x = s.b.pop(), y = s.t.pop(); x.copy(b); y.copy(t); s.b.unshift(x); s.t.unshift(y); s.a.copyWithin(1, 0); s.a[0] = a; s.n = Math.min(SN, s.n + 1); }
-  push(k, b, t, strength, col) {
-    const s = this.t[k]; s.col = col; if (s.cut || !s.n) { s.n = 0; s.cut = false; s.vb = null; this.add(s, b, t, strength); return; } const vb = b.clone().sub(s.b[0]), m0 = s.vb || vb; s.vb = vb; const pb = this.lb.copy(s.b[0]), pt = this.lt.copy(s.t[0]), l0 = pt.distanceTo(pb), l1 = t.distanceTo(b), u = this.d0.subVectors(pt, pb).normalize().clone(), v = this.d1.subVectors(t, b).normalize().clone(), n = Math.min(6, 1 + Math.floor(pt.distanceTo(t) / .09)), B0 = pb.clone(), x = new THREE.Vector3(), y = new THREE.Vector3(); for (let i = 1; i <= n; i++) { const e = i / n; const e2 = e * e, e3 = e2 * e; x.copy(B0).multiplyScalar(2 * e3 - 3 * e2 + 1).addScaledVector(b, 3 * e2 - 2 * e3).addScaledVector(m0, e3 - 2 * e2 + e).addScaledVector(vb, e3 - e2); y.lerpVectors(u, v, e).normalize().multiplyScalar(l0 + (l1 - l0) * e).add(x); this.add(s, x, y, strength); }
-  }
-  update(dt) {
-    const P = this.g.attributes.position.array, C = this.g.attributes.c.array, f = Math.exp(-dt * 11);
-    this.t.forEach((s, k) => { for (let i = 0; i < SN; i++) { s.a[i] *= f; const j = Math.min(i, Math.max(0, s.n - 1)), o = (k * SN + i) * 2, a = i < s.n ? s.a[i] * (1 - i / SN) : 0; s.b[j].toArray(P, o * 3); s.t[j].toArray(P, o * 3 + 3); C.set([...s.col, a], o * 4); C.set([...s.col, a], o * 4 + 4); } });
-    this.g.attributes.position.needsUpdate = this.g.attributes.c.needsUpdate = true;
-  }
-}
-/** Rings of water pushed out across the stone by heavy landings */
 export class Rings {
   constructor(scene) { const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.r = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 1 }, col: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform float t;uniform vec3 col;${NOISE}void main(){float r=length(q),a=atan(q.y,q.x),w=.07+.16*t,n=n2(vec2(a*6.,r*8.-t*6.));float k=exp(-pow((r-.86-.06*n)/w,2.))*(1.-smoothstep(.9,1.,r))*(1.-t)*(1.-t)*(.5+n);gl_FragColor=vec4(col,k);}` })); m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 1, d: .5, R: 2 }; }); this.n = 0; }
   add(x, z, R = 2, d = .5, col = [.24, .29, .38]) { const r = this.r[this.n++ % 6]; r.t = 0; r.d = d; r.R = R; r.m.position.set(x, .025, z); r.m.material.uniforms.col.value.set(...col); r.m.visible = true; }

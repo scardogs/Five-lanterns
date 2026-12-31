@@ -42,22 +42,17 @@ nav{position:fixed;right:max(3vw,18px);bottom:max(20px,env(safe-area-inset-botto
 @media(max-width:700px){#select{justify-content:flex-end;padding-bottom:40px;background:linear-gradient(0deg,rgba(6,9,13,.92) 0%,rgba(6,9,13,.8) 50%,transparent 68%)}}
 #focus #stam+small{margin-bottom:12px}#focus #stam i,#focus.full #stam i{background:#8fd3a4;box-shadow:none}#focus #stam+small,#focus.full #stam+small{color:var(--paper)}#focus #stam.low i,#focus.full #stam.low i{background:#ff5a35;animation:winded .4s infinite alternate}#focus #stam.low+small{color:#ff8a6a}@keyframes winded{to{opacity:.45}}
 #hstyle{font-size:17px;color:var(--dim)}#hstyle b{color:var(--paper);font-family:var(--sc)}#title .gos{margin-bottom:4px}
-#armlabel{color:var(--dim)!important;margin-top:12px!important}
-#acts [data-a=swap]{right:254px;bottom:112px;width:64px;height:64px;font-size:15px}#acts [data-a=swap].on{border-color:var(--lamp);color:#ffd48a}
 #train{position:fixed;right:max(3vw,18px);top:96px;width:min(304px,88vw);display:none;flex-direction:column;align-items:flex-end;z-index:4}[data-train][data-mode=fight] #train{display:flex}#tgo{font-size:16px;padding:9px 13px}#tbody{display:none;margin-top:8px;width:100%;max-height:calc(100vh - 220px);max-height:calc(100dvh - 220px);overflow-y:auto;touch-action:pan-y;background:rgba(9,12,16,.80);border:1px solid rgba(239,227,207,.18);border-radius:4px;padding:14px}#train.open #tbody{display:block}
 #train label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:17px;margin-bottom:7px}#train select{padding:7px 8px;font-size:16px;width:172px}#tdmg{display:flex;justify-content:space-between;margin-bottom:12px}#tdmg b{display:block;font:800 30px/1 var(--sc);font-variant-numeric:tabular-nums;color:var(--lamp)}#tdmg small{font-size:15px;color:var(--dim)}#train h3{font:800 21px/1.1 var(--sc);margin-top:12px}#tdone{font-size:15px;color:var(--dim);margin-bottom:6px}
 #moves{list-style:none;padding:0;font-size:16px;line-height:1.25}#moves li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:#cfc4ae}#moves span{font-weight:700;white-space:nowrap}#moves em{font-style:normal;text-align:right;color:var(--dim)}#moves li.done span,#moves li.done em{color:#8fd3a4}#moves li.done em::before{content:"✓ "}.tb{display:flex;gap:8px;margin-top:12px}.tb button{flex:1;font-size:16px;padding:10px}
 [data-train] #lamps,[data-train] #restart{display:none}
-@media(max-width:700px){#acts [data-a=swap]{right:20px;bottom:254px;width:60px;height:60px;font-size:14px}#train{top:142px}#tbody{max-height:46vh}.touch #tgo{font-size:15px;padding:8px 10px}}
-@media(max-height:520px){#train{top:112px}#tbody{max-height:calc(100vh - 170px)}#hstyle,.touch #armlabel{display:none}}
+@media(max-width:700px){#train{top:142px}#tbody{max-height:46vh}.touch #tgo{font-size:15px;padding:8px 10px}}
+@media(max-height:520px){#train{top:112px}#tbody{max-height:calc(100vh - 170px)}#hstyle{display:none}}
 #tbody{scrollbar-width:thin;scrollbar-color:rgba(239,227,207,.35) transparent}
 /* the boss finish, seen again */
 #replay{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;visibility:hidden}[data-replay][data-mode=fight] #replay,[data-replay][data-mode=pause] #replay{visibility:visible}[data-replay] #hud,[data-replay] #train{opacity:0!important}[data-replay] #pads{display:none!important}
 #replay:before,#replay:after{content:"";position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .45s ease-out}#replay:before{top:0;transform:translateY(-100%)}#replay:after{bottom:0;transform:translateY(100%)}[data-replay] #replay:before,[data-replay] #replay:after{transform:none}
 #replay div{position:absolute;left:max(6vw,20px);right:6vw;bottom:calc(11vh + 4vh);opacity:0;transform:translateX(-18px);transition:opacity .4s,transform .7s ease-out;text-shadow:0 3px 26px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.6)}#replay.card div{opacity:1;transform:none}#replay b{display:block;font:800 clamp(38px,6vw,86px)/.95 var(--sc)}#replay p{font-size:clamp(18px,1.9vw,25px);color:var(--lamp);margin-top:10px}#replay small{position:absolute;z-index:1;top:calc(5.5vh - .6em);right:max(3vw,18px);font-size:15px;line-height:1.2;color:rgba(239,227,207,.7)}
-
-/* a climb without weapons */
-.bare #acts [data-a=swap]{display:none}.modes{margin-bottom:10px}
 
 /* the yellow ring: dodge now */
 #cue{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;cursor:pointer}.cue[data-mode=fight] #cue{visibility:visible;pointer-events:auto}#cue i{position:absolute;left:-62px;top:-62px;width:124px;height:124px;border-radius:50%;border:5px solid #ffd21f;box-shadow:0 0 22px #ffb300,inset 0 0 18px rgba(255,190,0,.55)}#cue b{position:absolute;left:-62px;width:124px;top:-15px;text-align:center;font:800 28px/30px var(--sc);color:#ffe045;text-shadow:0 0 3px #000,0 2px 8px #000}

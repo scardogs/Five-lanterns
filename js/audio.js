@@ -18,14 +18,6 @@ export class Sound {
     else if (k === 'hit') { this.tone(t, .17, 170 * r, 46, .75 * v); this.noise(t, .07, 'bandpass', 2300 * r, 700, .55 * v, .7, 1); this.noise(t, .16, 'lowpass', 900, 120, .5 * v); }
     else if (k === 'blood') { this.noise(t + .015, .20, 'bandpass', 1500 * r, 420, .24 * v, 2.2); this.noise(t + .06, .22, 'highpass', 2600, 1700, .07 * v); }
     else if (k === 'block') { this.tone(t, .09, 330 * r, 120, .34, 'triangle'); this.noise(t, .06, 'bandpass', 1300, 600, .34, 1); }
-    else if (k === 'swing') { const a = this.noise(t, .26, 'bandpass', 900 * r, 3400 * r, .2 * v, 2.6); a.gain.setValueAtTime(.001, t); a.gain.linearRampToValueAtTime(.26 * v, t + .10); a.gain.exponentialRampToValueAtTime(.001, t + .26); this.tone(t + .03, .22, 2100 * r, 3300 * r, .012 * v, 'sine', 1); }
-    else if (k === 'swingwood') { const a = this.noise(t, .24, 'bandpass', 260 * r, 900 * r, .3 * v, 1.8); a.gain.setValueAtTime(.001, t); a.gain.linearRampToValueAtTime(.42 * v, t + .10); a.gain.exponentialRampToValueAtTime(.001, t + .24); }
-    else if (k === 'chain') { for (let i = 0; i < 6; i++) this.tone(t + i * .022, .05, (2600 + Math.random() * 1800) * r, 2200, .022 * v, 'square'); this.noise(t, .16, 'highpass', 3800, 5200, .07 * v); }
-    else if (k === 'slash') { this.noise(t, .05, 'highpass', 5200 * r, 2600, .42 * v, .7, 1); this.noise(t + .015, .22, 'bandpass', 2600 * r, 480, .50 * v, 1.6); this.tone(t, .12, 210 * r, 60, .45 * v); this.tone(t, .20, 3900 * r, 3300 * r, .022 * v, 'sine', 1); }
-    else if (k === 'thwack') { this.tone(t, .10, 520 * r, 190, .42 * v, 'triangle'); this.tone(t, .20, 150 * r, 44, .75 * v); this.noise(t, .05, 'bandpass', 1800 * r, 900, .5 * v, 1, 1); }
-    else if (k === 'clang') { for (const [f, g] of [[1610, .10], [2370, .085], [3720, .06], [5130, .035]]) this.tone(t, .55 + Math.random() * .2, f * r, f * r * .992, g * v, 'triangle', 1); this.noise(t, .035, 'highpass', 4500, 3000, .42 * v, .7, 1); }
-    else if (k === 'clack') { this.tone(t, .09, 880 * r, 420, .36 * v, 'triangle', 1); this.tone(t, .07, 1420 * r, 900, .14 * v, 'square'); this.noise(t, .04, 'bandpass', 2400, 1200, .3 * v); }
-    else if (k === 'draw') { const a = this.noise(t, .30, 'bandpass', 2600, 6800, .2 * v, 5, 1); a.gain.setValueAtTime(.001, t); a.gain.linearRampToValueAtTime(.24 * v, t + .16); a.gain.exponentialRampToValueAtTime(.001, t + .3); this.tone(t + .16, .6, 3150 * r, 3120 * r, .03 * v, 'sine', 1); }
     else if (k === 'slow') { this.tone(t, 1.0, 190 * r, 46, .34 * v, 'sine', 1); this.tone(t, .8, 1480, 520, .035 * v, 'sine', 1); this.noise(t, .7, 'bandpass', 2400, 180, .22 * v); }
     else if (k === 'winded') { this.noise(t, .30, 'bandpass', 700, 1500, .16 * v, 1.2); this.noise(t + .36, .42, 'bandpass', 1300, 480, .16 * v, 1.2); }
     else if (k === 'parry') { for (const f of [1250, 1874, 2790]) this.tone(t, .5, f * r, f * r * .995, .10, 'sine', 1); this.noise(t, .05, 'highpass', 3000, 2000, .3); }

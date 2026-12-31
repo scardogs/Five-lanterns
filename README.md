@@ -18,33 +18,16 @@ Import the GitHub repository in Vercel and press Deploy. `vercel.json` already h
 
 ## Fighters
 
-| Fighter | Kung fu | Weapon | Strength | Secret art |
-| --- | --- | --- | --- | --- |
-| Kai | Shaolin long fist | Straight sword | Balanced | Dragon palm |
-| Mei | White crane | Twin iron fans | Double jump, longer air combos | Phoenix dance |
-| Bolo | Hung Gar tiger | Crescent halberd | Slow and strong, light hits do not stop him | Falling mountain |
-| Jin | Snake and Wing Chun | Rope dart | Fastest hands | Hundred fangs |
-| Old Po | Drunken fist | Long staff | Easier perfect blocks | Eight-wind typhoon |
+| Fighter | Kung fu | Strength | Secret art |
+| --- | --- | --- | --- |
+| Kai | Shaolin long fist | Balanced | Dragon palm |
+| Mei | White crane | Double jump, longer air combos | Phoenix dance |
+| Bolo | Hung Gar tiger | Slow and strong, light hits do not stop him | Falling mountain |
+| Jin | Snake and Wing Chun | Fastest hands | Hundred fangs |
+| Old Po | Drunken fist | Easier perfect blocks | Eight-wind typhoon |
 
-Each fighter has their own punches, kicks, launcher, air moves and moves from block. Each weapon has its own set too, with its own secret art.
+Each fighter has their own punches, kicks, launcher, air moves and moves from block. Nobody carries a weapon, bosses included.
 
-## Weapons
-
-Pick **Weapons** or **No weapons** under the fighters before you start:
-
-- **Weapons:** you and every enemy carry one. You can still press E to put yours away or draw it again, even in the middle of a combo.
-- **No weapons:** nobody carries one, bosses included. Fists and feet only.
-
-Each choice has its own saved climb and its own best time.
-
-- **Weapon:** longer reach and more damage. A miss costs more stamina, and hits fill Focus about half as fast.
-- **Fists:** faster, and they fill Focus quickly. Blocking a weapon with bare hands hurts more.
-- **Clash:** when two weapons meet, both fighters are thrown back.
-- **Spin guard:** attack while blocking. The spinning weapon turns blows aside.
-- **Disarm:** a perfect block with bare hands knocks the enemy's weapon away for a few seconds.
-- **Rope dart:** strong from far away, weak up close. Its long throw pulls the enemy to you.
-
-Later bosses change weapons during the fight.
 Beat a boss and the finish plays again in slow motion. Any key, tap or button skips it.
 
 ## The tower
@@ -66,7 +49,7 @@ A lantern climbs the tower between levels. Any key, tap or button skips it.
 
 ## Upgrades
 
-Beat a boss and choose one of three upgrades. There are 17, and each can be taken several times: harder punches, kicks, weapons or secret arts, more health, armour, more stamina, faster Focus, healing and others. Which three you are offered changes from run to run, so every climb plays differently. The pause screen lists what you have.
+Beat a boss and choose one of three upgrades. There are 16, and each can be taken several times: harder punches, kicks or secret arts, more health, armour, more stamina, faster Focus, healing and others. Which three you are offered changes from run to run, so every climb plays differently. The pause screen lists what you have.
 
 ## Fire, water and lightning
 
@@ -82,7 +65,7 @@ After that, one of the three upgrades is usually for an element: make yours stro
 
 ## Training room
 
-Open it from the title screen. You can pick the fighter, the weapon (or none, for both of you), how the partner behaves (stands still, blocks, attacks slowly or fights for real), the partner's level, an element, and endless or normal stamina and Focus. A partner who attacks slowly makes every third attack a red one, so you can practise the yellow ring. It shows the damage of each hit and combo, and ticks off every move you land. Nothing there changes your saved climb.
+Open it from the title screen. You can pick the fighter, how the partner behaves (stands still, blocks, attacks slowly or fights for real), the partner's level, an element, and endless or normal stamina and Focus. A partner who attacks slowly makes every third attack a red one, so you can practise the yellow ring. It shows the damage of each hit and combo, and ticks off every move you land. Nothing there changes your saved climb.
 
 ## Controls
 
@@ -94,7 +77,6 @@ Open it from the title screen. You can pick the fighter, the weapon (or none, fo
 | Block | Hold L | Hold Block | Either bumper |
 | Dodge | Shift | Dodge | B |
 | Secret art (Focus full) | I | Art | Right trigger |
-| Draw or put away weapon | E | Weapon | Left trigger |
 | Change element | Q | Tap its name | |
 | Training panel | T | Training | Back |
 | Pause, mute | Esc, M | Pause button | Start (pause) |
@@ -107,8 +89,8 @@ A gamepad also works in the menus: d-pad to choose, A to press, left and right t
 - **Launch:** punch, punch, kick. Then keep hitting to hold them in the air.
 - **Air combo:** jump, then kick, kick, kick. The last one slams them into the ground.
 - **Jump out of a hit:** jump right after a blow lands to chase.
-- **Moving back:** hold away and punch or kick. With bare hands most of these throw the enemy up.
-- **From block:** punch or kick while blocking. With bare hands the kick goes low and cannot be blocked.
+- **Moving back:** hold away and punch or kick. Most of these throw the enemy up.
+- **From block:** punch or kick while blocking. The kick goes low and cannot be blocked.
 - **Finishers:** punch four times, or kick three times.
 - **Breakfall:** when you are being beaten, jump or dodge to flip out. Costs some Focus.
 - **Perfect dodge:** dodge right before a hit lands. It costs 30 Focus. Time slows, and your next punch or kick is a counter the enemy cannot block. The timing gets tighter at higher levels, and enemies start to delay their hits to trick you.
@@ -131,7 +113,7 @@ Plain JavaScript modules and three.js (in `vendor/`). All models, textures and s
 | --- | --- |
 | `js/main.js` | Game flow, input, hits, camera, drawing |
 | `js/fighter.js`, `moves.js`, `ai.js` | Fighting, poses and moves, how masters think |
-| `js/styles.js`, `weapons.js` | The kung fu styles and weapon moves, weapon models |
+| `js/styles.js` | The kung fu styles |
 | `js/roster.js` | The fighters, the enemies and how hard they get |
 | `js/levels.js` | Names, colours and fighters of the 100 levels |
 | `js/powers.js`, `elements.js` | Upgrades and elements: the rules, and how they look |
